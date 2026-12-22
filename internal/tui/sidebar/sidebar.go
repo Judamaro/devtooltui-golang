@@ -203,7 +203,7 @@ func (m Model) rows() []row {
 		}
 		switch {
 		case e.header != "":
-			body = append(body, row{m.styles.Category.Render("▾ " + e.header), -1})
+			body = append(body, row{m.styles.Category.Render(e.header), -1})
 		case i == m.cursor && m.focused:
 			cursorLine = len(body)
 			body = append(body, row{m.styles.Selected.Render("  ▸ " + e.name), i})

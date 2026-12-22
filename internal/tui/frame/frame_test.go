@@ -53,3 +53,14 @@ func TestBoxSizeWithANSI(t *testing.T) {
 		t.Errorf("focused box = %q", plain)
 	}
 }
+
+func TestBoxFooter(t *testing.T) {
+	for footer, want := range map[string]string{
+		"a · b":            "┌T─────┐\n│x     │\n└a · b─┘",
+		"longer than that": "┌T─────┐\n│x     │\n└longe…┘",
+	} {
+		if got := BoxFooter("T", footer, "x", 8, 3, false, Styles{}); got != want {
+			t.Errorf("got\n%s\nwant\n%s", got, want)
+		}
+	}
+}

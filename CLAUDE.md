@@ -199,6 +199,8 @@ since v1.4, `json-string` (registered in that order in
   from their last `Overlay`. Tests click on text found in the rendered view.
 - Tab focus: sidebar → options → input → output (panels that do not apply
   are skipped).
+- The focused option's choices, range and `Option.Help` show in the bottom
+  edge of its box (`options.Hint`, `frame.BoxFooter`).
 - Options: ↑/↓ changes option, ←/→ changes value, space flips a Toggle.
   Number and String are `textinput`; an out-of-range Number is flagged and
   not applied.

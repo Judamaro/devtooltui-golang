@@ -634,7 +634,7 @@ func (m *Model) View() string {
 	if m.opts.Empty() {
 		head = m.styles.Description.Render(m.spec.Description)
 	}
-	parts := []string{frame.Box(title, head, w, m.headH, m.focus == FocusOptions, fs)}
+	parts := []string{frame.BoxFooter(title, m.opts.Hint(), head, w, m.headH, m.focus == FocusOptions, fs)}
 	switch {
 	case m.split():
 		lw := w / 2

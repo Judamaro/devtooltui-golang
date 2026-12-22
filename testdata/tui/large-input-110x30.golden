@@ -1,5 +1,5 @@
 ┌Tools───────────────────┐┌Base64 · Encode and decode standard or URL-safe Base64────────────────────────────┐
-│▾ Encoders              ││Mode: ◀ encode ▶   Alphabet: ◀ standard ▶   Padding: [x]   Output: ◀ auto ▶       │
+│Encoders                ││Mode: ◀ encode ▶   Alphabet: ◀ standard ▶   Padding: [x]   Output: ◀ auto ▶       │
 │  ▸ Base64              │└──────────────────────────────────────────────────────────────────────────────────┘
 │                        │┌Input─────────────────────────────────────────────────────────────────────────────┐
 │                        ││hello world                                                                       │

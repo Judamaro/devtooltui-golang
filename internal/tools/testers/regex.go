@@ -34,9 +34,9 @@ func (Regex) Spec() tool.Spec {
 		Options: []tool.Option{
 			{Key: "pattern", Label: "Pattern", Kind: tool.String, Default: ""},
 			{Key: "engine", Label: "Engine", Help: "re2: Go's linear-time engine; regexp2: .NET syntax with lookaround and backreferences (1 s limit per match)", Kind: tool.Select, Choices: []string{"re2", "regexp2"}, Default: "re2"},
-			{Key: "ignore_case", Label: "i", Help: "Ignore case", Kind: tool.Toggle, Default: false},
-			{Key: "multiline", Label: "m", Help: "^ and $ per line", Kind: tool.Toggle, Default: false},
-			{Key: "dotall", Label: "s", Help: ". matches \\n", Kind: tool.Toggle, Default: false},
+			{Key: "ignore_case", Label: "Ignore case", Help: "The i flag", Kind: tool.Toggle, Default: false},
+			{Key: "multiline", Label: "Multiline", Help: "The m flag: ^ and $ match at every line", Kind: tool.Toggle, Default: false},
+			{Key: "dotall", Label: "Dot all", Help: "The s flag: . also matches line breaks", Kind: tool.Toggle, Default: false},
 		},
 		Output: tool.Matches,
 		Live:   true,

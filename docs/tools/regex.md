@@ -22,9 +22,9 @@ devtooltui regex [file|-] [flags]
 | --- | --- | --- | --- |
 | `--pattern` | text | `` | Pattern. |
 | `--engine` | `re2`, `regexp2` | `re2` | Engine. re2: Go's linear-time engine; regexp2: .NET syntax with lookaround and backreferences (1 s limit per match) |
-| `--ignore-case` | on/off | `false` | i. Ignore case |
-| `--multiline` | on/off | `false` | m. ^ and $ per line |
-| `--dotall` | on/off | `false` | s. . matches \n |
+| `--ignore-case` | on/off | `false` | Ignore case. The i flag |
+| `--multiline` | on/off | `false` | Multiline. The m flag: ^ and $ match at every line |
+| `--dotall` | on/off | `false` | Dot all. The s flag: . also matches line breaks |
 
 ## Examples
 

@@ -99,8 +99,8 @@ func TestLines(t *testing.T) {
 		width int
 		want  []string
 	}{
-		{"all on one line", 200, []string{"Mode: ◀ encode ▶   Padding: [x]   Indent: 2   Key:"}},
-		{"wraps", 40, []string{"Mode: ◀ encode ▶   Padding: [x]", "Indent: 2   Key:"}},
+		{"all on one line", 200, []string{"Mode: ◀ encode ▶   Padding: [x]   Indent: 2   Key: (none)"}},
+		{"wraps", 40, []string{"Mode: ◀ encode ▶   Padding: [x]", "Indent: 2   Key: (none)"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -136,4 +136,24 @@ func emitsChanged(cmd tea.Cmd) bool {
 		return nil
 	})
 	return changed
+}
+
+func TestHint(t *testing.T) {
+	withHelp := tool.Spec{Options: []tool.Option{
+		{Key: "mode", Label: "Mode", Help: "What to do", Kind: tool.Select, Choices: []string{"encode", "decode"}, Default: "decode"},
+		{Key: "indent", Label: "Indent", Kind: tool.Number, Min: 0, Max: 8, Default: 2},
+		{Key: "pad", Label: "Padding", Help: "Add '='", Kind: tool.Toggle, Default: true},
+		{Key: "raw", Label: "Raw", Kind: tool.Toggle, Default: true},
+	}}
+	m := options.New(withHelp, tool.Values{}.WithDefaults(withHelp), options.Styles{}, keys)
+	if m.Hint() != "" {
+		t.Errorf("unfocused hint = %q", m.Hint())
+	}
+	m.Focus()
+	for _, want := range []string{"encode · decode — What to do", "0–8", "Add '='", ""} {
+		if got := ansi.Strip(m.Hint()); got != want {
+			t.Errorf("Hint() = %q, want %q", got, want)
+		}
+		m.Update(k("down"))
+	}
 }

@@ -1,5 +1,5 @@
 ┌Tools───────────────────┐┌Diff · Compare two texts by lines or by words─────────────────────────────────────────────────────────┐
-│▾ Text                  ││By: ◀ lines ▶   Ignore spaces: [ ]   View: ◀ unified ▶                                                │
+│Text                    ││By: ◀ lines ▶   Ignore spaces: [ ]   View: ◀ unified ▶                                                │
 │  ▸ Diff                │└──────────────────────────────────────────────────────────────────────────────────────────────────────┘
 │                        │┌Text A (original)─────────────────────────────────┐┌Text B (new)──────────────────────────────────────┐
 │                        ││ 1 one                                            ││ 1 one                                            │

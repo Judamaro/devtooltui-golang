@@ -24,6 +24,12 @@ type Styles struct {
 // and padded, and extra lines are dropped, so the box is always exactly
 // w×h. Below 2×2 there is no room for a border and it returns body as is.
 func Box(title, body string, w, h int, focused bool, s Styles) string {
+	return BoxFooter(title, "", body, w, h, focused, s)
+}
+
+// BoxFooter is Box with footer inside the bottom edge, cut with "…" like the
+// title. It brings its own style.
+func BoxFooter(title, footer, body string, w, h int, focused bool, s Styles) string {
 	if w < 2 || h < 2 {
 		return body
 	}
@@ -54,6 +60,7 @@ func Box(title, body string, w, h int, focused bool, s Styles) string {
 		}
 		rows = append(rows, side+line+side)
 	}
-	rows = append(rows, border.Render("└"+strings.Repeat("─", inner)+"┘"))
+	f := ansi.Truncate(footer, inner, "…")
+	rows = append(rows, border.Render("└")+f+border.Render(strings.Repeat("─", inner-ansi.StringWidth(f))+"┘"))
 	return strings.Join(rows, "\n")
 }
