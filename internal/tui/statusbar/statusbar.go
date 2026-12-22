@@ -27,6 +27,7 @@ type Status struct {
 	LargeBytes int // > 0: the input is in read-only mode
 	LargeLines int
 	Note       string // secondary notice (e.g. output without colour)
+	Flash      string // answer to the last action; it goes first
 }
 
 // View returns a row exactly width columns wide.
@@ -34,7 +35,8 @@ func View(st Status, help string, width int, s Styles) string {
 	left := Text(st, s)
 	right := s.Help.Render(help)
 	rw := lipgloss.Width(right)
-	if rw+1 > width/2 { // the help must not eat the status
+	// The help must not eat the status, nor cut the answer to an action.
+	if rw+1 > width/2 || (st.Flash != "" && lipgloss.Width(left)+1+rw > width) {
 		right, rw = "", 0
 	}
 	avail := width - rw
@@ -49,8 +51,11 @@ func View(st Status, help string, width int, s Styles) string {
 // Text is the status part, without the help.
 func Text(st Status, s Styles) string {
 	var parts []string
+	if st.Flash != "" {
+		parts = append(parts, s.Warning.Render(st.Flash))
+	}
 	if st.LargeBytes > 0 {
-		parts = append(parts, s.Warning.Render(fmt.Sprintf("⚠ %s · %d lines · read-only (f5 run, ctrl+l clear)",
+		parts = append(parts, s.Warning.Render(fmt.Sprintf("⚠ %s · %d lines · read-only (f5 run, ctrl+e edit)",
 			HumanBytes(st.LargeBytes), st.LargeLines)))
 	}
 	switch {

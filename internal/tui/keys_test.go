@@ -72,7 +72,7 @@ func TestKeyMapApply(t *testing.T) {
 
 func TestKeyActions(t *testing.T) {
 	acts := KeyActions()
-	if len(acts) != 16 || acts[0] != "clear_input" || acts[len(acts)-1] != "use_output" {
+	if len(acts) != 17 || acts[0] != "clear_input" || acts[len(acts)-1] != "use_output" {
 		t.Errorf("KeyActions = %v", acts)
 	}
 }

@@ -25,7 +25,8 @@ func TestText(t *testing.T) {
 		{"input error", statusbar.Status{Err: &tool.InputError{Line: 3, Col: 7, Msg: "extra comma"}}, "✗ 3:7: extra comma"},
 		{"waiting for f5", statusbar.Status{Stale: true}, "● press f5 to run"},
 		{"large input", statusbar.Status{LargeBytes: 40000, LargeLines: 2, Elapsed: 5 * time.Microsecond},
-			"⚠ 39.1 KB · 2 lines · read-only (f5 run, ctrl+l clear) · ✓ 5 µs"},
+			"⚠ 39.1 KB · 2 lines · read-only (f5 run, ctrl+e edit) · ✓ 5 µs"},
+		{"flash goes first", statusbar.Status{Flash: "saved x", Note: "no colour", Err: errors.New("bad")}, "saved x · ✗ bad · no colour"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -60,6 +61,15 @@ func TestView(t *testing.T) {
 				t.Errorf("the status is not on the left: %q", got)
 			}
 		})
+	}
+}
+
+func TestFlashBeatsHelp(t *testing.T) {
+	help := "tab focus • ? help"
+	flash := "saved /home/someone/projects/output.json (12 B)"
+	got := ansi.Strip(statusbar.View(statusbar.Status{Flash: flash}, help, 60, styles))
+	if !strings.HasPrefix(got, flash) || strings.Contains(got, "help") {
+		t.Errorf("the help cut the flash: %q", got)
 	}
 }
 

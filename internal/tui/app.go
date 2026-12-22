@@ -88,6 +88,7 @@ type App struct {
 	pendingText string    // text to load when choosing in the detection picker
 	export      []byte    // binary export offered by the save prompt (Exporter)
 	exportExt   string    // its extension; other paths save the text output
+	saving      bool      // a save is being written; further Enters wait
 
 	width, height int
 	wide          bool // width ≥ sidebarMinWidth on the last resize
@@ -203,10 +204,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 
 	case palette.PromptDoneMsg:
-		a.popOverlay()
-		if msg.ID == "save" {
-			return a, a.saveOutput(msg.Value)
+		if msg.ID == "save" { // it stays open until the file is written
+			return a, a.saveOutput(msg.Value, msg.Confirmed)
 		}
+		a.popOverlay()
 		return a, nil
 
 	case editorFileMsg:
@@ -241,6 +242,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.flash = "output copied to the clipboard"
 		}
 		return a, nil
+
+	case workspace.ReadOnlyMsg:
+		return a, a.readOnlyNotice()
 
 	case workspace.DebounceMsg:
 		if ws, ok := a.spaces[msg.ToolID]; ok {
@@ -290,10 +294,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return a, nil
 		case key.Matches(msg, a.keys.ClearInput):
-			if ws := a.workspace(); ws != nil {
-				return a, ws.ClearInput()
-			}
-			return a, nil
+			return a, a.clearInput()
+		case key.Matches(msg, a.keys.UndoInput):
+			return a, a.undoInput()
 		case key.Matches(msg, a.keys.ToggleSidebar):
 			return a, a.toggleSidebar()
 		}
@@ -341,7 +344,7 @@ func (a *App) render() string {
 		st = ws.Status()
 	}
 	if a.flash != "" {
-		st.Note = a.flash
+		st.Flash = a.flash
 	}
 	return body + "\n" + statusbar.View(st, a.help.View(a.keys), a.width, a.theme.Status)
 }

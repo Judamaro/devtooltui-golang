@@ -27,12 +27,8 @@ func (a *App) actions() []action {
 			}
 			return nil
 		}},
-		{"clear", "Clear the input", k.ClearInput, func(a *App) tea.Cmd {
-			if ws := a.workspace(); ws != nil {
-				return ws.ClearInput()
-			}
-			return nil
-		}},
+		{"clear", "Clear the input", k.ClearInput, (*App).clearInput},
+		{"undo", "Undo clearing or replacing the input", k.UndoInput, (*App).undoInput},
 		{"use-output", "Use the output as input", k.UseOutput, (*App).useOutput},
 		{"edit", "Edit the input in $EDITOR", k.EditInput, (*App).editInput},
 		{"save", "Save the output to a file", k.SaveOutput, (*App).askSave},

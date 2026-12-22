@@ -25,7 +25,7 @@ func TestUseOutput(t *testing.T) {
 	if ws.ActiveValue() != "aG9sYQ==" || ws.Output() != "YUc5c1lRPT0=" {
 		t.Errorf("input = %q, output = %q", ws.ActiveValue(), ws.Output())
 	}
-	if a.flash != "output used as input" {
+	if a.flash != "output used as input · ctrl+z undo" {
 		t.Errorf("flash = %q", a.flash)
 	}
 }
@@ -174,5 +174,129 @@ func TestUpdateDoesNoIO(t *testing.T) {
 	}
 	if !strings.HasPrefix(a.flash, "saved ") {
 		t.Errorf("flash = %q", a.flash)
+	}
+}
+
+// An output that belongs to an earlier input is never copied, saved or used.
+func TestOutdatedOutputIsBlocked(t *testing.T) {
+	a := newAppWith(t, 100, 30, formatters.JSONFormat{})
+	clip := &fakeClip{data: "untouched"}
+	a.opts.Clipboard = clip
+	press(a, "tab", "tab", "[1]", "x")
+	if a.workspace().Err() == nil || a.workspace().Output() == "" {
+		t.Fatal("want an error over a previous output")
+	}
+	for key, want := range map[rune]string{'y': "not copied: ", 's': "not saved: ", 'r': "not used: "} {
+		send(a, keyCtrl(key))
+		if !strings.HasPrefix(a.flash, want) || !strings.Contains(a.flash, "fix the error") {
+			t.Errorf("ctrl+%c: flash = %q", key, a.flash)
+		}
+	}
+	if clip.data != "untouched" || isOpen[*palette.Prompt](a) || a.workspace().ActiveValue() != "[1]x" {
+		t.Error("an outdated output was used")
+	}
+	send(a, tea.KeyPressMsg{Code: tea.KeyBackspace})
+	send(a, keyCtrl('y'))
+	if clip.data != "[\n  1\n]" {
+		t.Errorf("after fixing the input: clipboard = %q", clip.data)
+	}
+}
+
+func TestSaveAsksBeforeReplacing(t *testing.T) {
+	a := newAppWith(t, 100, 30, formatters.JSONFormat{})
+	press(a, "tab", "tab", "[1]")
+	path := filepath.Join(t.TempDir(), "out.json")
+	if err := os.WriteFile(path, []byte("precious"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read := func() string {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	send(a, keyCtrl('s'))
+	send(a, keyCtrl('u'))
+	send(a, tea.PasteMsg{Content: path})
+	send(a, keyEnter())
+	if read() != "precious" || !strings.Contains(ansi.Strip(a.View().Content), "enter again to replace") {
+		t.Fatalf("file = %q; want it untouched and a question", read())
+	}
+	// Changing the path takes the confirmation back.
+	press(a, "x")
+	send(a, tea.KeyPressMsg{Code: tea.KeyBackspace})
+	send(a, keyEnter())
+	if read() != "precious" {
+		t.Fatal("an edited path kept the confirmation")
+	}
+	send(a, keyEnter())
+	if read() != "[\n  1\n]\n" || isOpen[*palette.Prompt](a) || !strings.HasPrefix(a.flash, "replaced ") {
+		t.Errorf("file = %q, flash = %q", read(), a.flash)
+	}
+}
+
+func TestSaveErrorKeepsThePrompt(t *testing.T) {
+	a := newAppWith(t, 100, 30, formatters.JSONFormat{})
+	press(a, "tab", "tab", "[1]")
+	send(a, keyCtrl('s'))
+	send(a, keyCtrl('u'))
+	send(a, tea.PasteMsg{Content: t.TempDir()})
+	send(a, keyEnter())
+	if !isOpen[*palette.Prompt](a) || !strings.Contains(ansi.Strip(a.View().Content), "not saved: ") {
+		t.Error("a failed save must keep the prompt open and say why")
+	}
+}
+
+func TestUndoInput(t *testing.T) {
+	a := newApp(t, 100, 30)
+	press(a, "tab", "tab")
+	send(a, keyCtrl('z'))
+	if a.flash != "nothing to undo" {
+		t.Errorf("flash = %q", a.flash)
+	}
+	press(a, "hola")
+	ws := a.workspace()
+	send(a, keyCtrl('l'))
+	if ws.ActiveValue() != "" || a.flash != "input cleared · ctrl+z undo" {
+		t.Fatalf("input = %q, flash = %q", ws.ActiveValue(), a.flash)
+	}
+	send(a, keyCtrl('l')) // clearing an empty input keeps the undo
+	send(a, keyCtrl('z'))
+	if ws.ActiveValue() != "hola" || ws.Output() != "aG9sYQ==" {
+		t.Errorf("after undo: input = %q, output = %q", ws.ActiveValue(), ws.Output())
+	}
+	send(a, keyCtrl('r'))
+	send(a, keyCtrl('z'))
+	if ws.ActiveValue() != "hola" {
+		t.Errorf("undo of output → input = %q", ws.ActiveValue())
+	}
+	send(a, keyCtrl('z')) // the undo itself can be undone
+	if ws.ActiveValue() != "aG9sYQ==" {
+		t.Errorf("second undo = %q", ws.ActiveValue())
+	}
+}
+
+func TestTypingInLargeInput(t *testing.T) {
+	a := newApp(t, 100, 30)
+	press(a, "tab", "tab")
+	send(a, tea.PasteMsg{Content: strings.Repeat("a", 40<<10)})
+	press(a, "x")
+	if !strings.Contains(a.flash, "read-only") || !strings.Contains(a.flash, "ctrl+e") {
+		t.Errorf("flash = %q", a.flash)
+	}
+	press(a, "down") // scrolling is not typing
+	if a.flash != "" {
+		t.Errorf("scrolling flashed %q", a.flash)
+	}
+}
+
+// The previous output is dimmed whole: no colour survives to reset it.
+func TestOutdatedOutputIsDimmed(t *testing.T) {
+	a := newAppWith(t, 100, 30, formatters.JSONFormat{})
+	press(a, "tab", "tab", `{"a":1}`, "x")
+	want := a.theme.Workspace.OutputStale.Render(`  "a": 1`)
+	if want = strings.TrimSuffix(want, "\x1b[m"); !strings.Contains(a.View().Content, want) {
+		t.Errorf("the previous output is not dimmed evenly: want %q", want)
 	}
 }

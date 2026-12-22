@@ -219,6 +219,11 @@ since v1.4, `json-string` (registered in that order in
 - In tests, `testutil.RunCmds` runs the `tea.Cmd`s and delivers the messages
   (dropping those that take over 30 ms, like the cursor blink). Test Apps use
   `Options{Debounce: 0}`.
+- `Workspace.Outdated` (error, pending or running) blocks copy, save and
+  output → input: `App.outdated` gives the reason to flash. The save prompt
+  stays open until `savedMsg`; an existing file needs a second Enter
+  (`PromptDoneMsg.Confirmed`). `ctrl+z` swaps back what the last clear or
+  replace overwrote (one step per tool).
 - `F5` runs (`Live: false` tools and large input mode).
 - Overlays (`Ctrl+P` palette, `Ctrl+S` prompt, `?` help) live in
   `internal/tui/palette` and are drawn with `palette.Place` (lipgloss

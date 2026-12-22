@@ -138,6 +138,7 @@ func ThemeFor(dark bool) Theme {
 			Item:     lipgloss.NewStyle(),
 			Selected: lipgloss.NewStyle().Bold(true).Foreground(accent),
 			Detail:   lipgloss.NewStyle().Foreground(muted),
+			Warning:  lipgloss.NewStyle().Foreground(warn),
 			Input:    textinput.DefaultStyles(dark),
 		},
 		Status: statusbar.Styles{

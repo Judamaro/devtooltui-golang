@@ -39,6 +39,7 @@ type ClosedMsg struct{}
 // Styles are defined by tui/theme.go.
 type Styles struct {
 	Box, Title, Item, Selected, Detail lipgloss.Style
+	Warning                            lipgloss.Style // a prompt's notice
 	Input                              textinput.Styles
 }
 

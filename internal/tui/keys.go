@@ -20,6 +20,7 @@ type KeyMap struct {
 	ToggleSidebar key.Binding
 	Run           key.Binding // F5: non-live tools and large inputs
 	ClearInput    key.Binding // leaves large input mode
+	UndoInput     key.Binding // after a clear or a replace
 	CopyOutput    key.Binding
 	PasteInput    key.Binding
 	DetectClip    key.Binding
@@ -42,6 +43,7 @@ func DefaultKeyMap() KeyMap {
 		ToggleSidebar: key.NewBinding(key.WithKeys("ctrl+b"), key.WithHelp("ctrl+b", "sidebar")),
 		Run:           key.NewBinding(key.WithKeys("f5"), key.WithHelp("f5", "run")),
 		ClearInput:    key.NewBinding(key.WithKeys("ctrl+l"), key.WithHelp("ctrl+l", "clear input")),
+		UndoInput:     key.NewBinding(key.WithKeys("ctrl+z"), key.WithHelp("ctrl+z", "undo clear/replace")),
 		CopyOutput:    key.NewBinding(key.WithKeys("ctrl+y"), key.WithHelp("ctrl+y", "copy output")),
 		PasteInput:    key.NewBinding(key.WithKeys("ctrl+o"), key.WithHelp("ctrl+o", "paste")),
 		DetectClip:    key.NewBinding(key.WithKeys("ctrl+d"), key.WithHelp("ctrl+d", "detect clipboard")),
@@ -83,7 +85,7 @@ func (k KeyMap) ShortHelp() []key.Binding {
 // FullHelp implements help.KeyMap.
 func (k KeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{k.NextFocus, k.PrevFocus, k.ToggleSidebar, k.Run, k.ClearInput},
+		{k.NextFocus, k.PrevFocus, k.ToggleSidebar, k.Run, k.ClearInput, k.UndoInput},
 		{k.OpenPalette, k.CopyOutput, k.PasteInput, k.DetectClip},
 		{k.Sidebar.Up, k.Sidebar.Down, k.Sidebar.Filter, k.Quit, k.QuitOutside},
 		{k.UseOutput, k.EditInput, k.SaveOutput, k.Help},
@@ -99,6 +101,7 @@ func (k *KeyMap) actions() map[string]*key.Binding {
 		"toggle_sidebar":   &k.ToggleSidebar,
 		"run":              &k.Run,
 		"clear_input":      &k.ClearInput,
+		"undo_input":       &k.UndoInput,
 		"copy_output":      &k.CopyOutput,
 		"paste_input":      &k.PasteInput,
 		"detect_clipboard": &k.DetectClip,

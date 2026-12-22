@@ -3,6 +3,7 @@ package workspace
 import (
 	"strings"
 
+	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
@@ -107,6 +108,20 @@ func (f *field) update(msg tea.Msg, lim Limits) (changed, now bool, cmd tea.Cmd)
 	}
 	f.ta.ShowLineNumbers = len(after) <= lim.LineNumbersMaxBytes
 	return true, false, cmd
+}
+
+// rejects reports whether msg is typing that a large (read-only) input
+// drops; the keys that scroll its viewport are not.
+func (f *field) rejects(msg tea.Msg) bool {
+	k, ok := msg.(tea.KeyPressMsg)
+	if !f.large || !ok {
+		return false
+	}
+	km := f.largeView.KeyMap
+	if key.Matches(k, km.PageDown, km.PageUp, km.HalfPageDown, km.HalfPageUp, km.Down, km.Up, km.Left, km.Right) {
+		return false
+	}
+	return k.Text != "" || k.Code == tea.KeyEnter || k.Code == tea.KeyBackspace || k.Code == tea.KeyDelete
 }
 
 func exceeds(s string, lim Limits) bool {

@@ -109,8 +109,9 @@ devtooltui --clipboard  # open the tool that matches the clipboard
 | `Ctrl+D` | Detect the clipboard and jump to its tool |
 | `Ctrl+R` | Use the output as input (chain tools) |
 | `Ctrl+E` | Edit the input in `$EDITOR` |
-| `Ctrl+S` | Save the output to a file |
+| `Ctrl+S` | Save the output to a file (asks before replacing one) |
 | `Ctrl+L` | Clear the input |
+| `Ctrl+Z` | Undo clearing or replacing the input |
 | `Ctrl+B` | Show or hide the sidebar |
 | `F5` | Run (large inputs or non-live tools) |
 | `?` | Show all shortcuts |
@@ -121,6 +122,9 @@ to select it (on `◀`/`▶` or a toggle, to change it), inside an input to move
 the cursor, and an item of the palette to run it; the wheel scrolls the box
 under the pointer. While the TUI uses the mouse, hold **Shift** to select
 text with the terminal; `mouse = false` in the config turns it off.
+
+While the input has an error the previous output stays dimmed, and it cannot
+be copied, saved or reused until the input is fixed.
 
 Inputs over 32 KB switch to read-only mode (rerun with `F5`, edit with
 `Ctrl+E`); see [ADR 0002](docs/adr/0002-live-max-bytes.md).
@@ -206,7 +210,7 @@ quit_outside = "none"
 ```
 
 Actions for `[keys]`: `next_focus`, `prev_focus`, `toggle_sidebar`, `run`,
-`clear_input`, `copy_output`, `paste_input`, `detect_clipboard`,
+`clear_input`, `undo_input`, `copy_output`, `paste_input`, `detect_clipboard`,
 `open_palette`, `use_output`, `edit_input`, `save_output`, `help`, `quit`,
 `quit_outside` and `sidebar_filter`. A key already used by another action is
 reported and the default stays.

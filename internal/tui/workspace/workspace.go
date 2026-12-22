@@ -13,6 +13,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Judamaro/devtooltui-golang/internal/render"
 	"github.com/Judamaro/devtooltui-golang/internal/tool"
@@ -65,6 +66,7 @@ type Model struct {
 	output  viewport.Model
 	limits  Limits
 	stale   bool // the input changed and has not run yet (F5)
+	undo    undo // what the last clear or replace overwrote
 	wide    bool // the terminal allows two inputs side by side
 
 	// Async runs: seq identifies the current run; results with another seq
@@ -103,6 +105,16 @@ const (
 type DebounceMsg struct {
 	ToolID string
 	Seq    int
+}
+
+// ReadOnlyMsg says that the user tried to type in a large, read-only input.
+type ReadOnlyMsg struct{}
+
+// undo is the content an input had before ClearInput or SetInput.
+type undo struct {
+	ok    bool
+	input int // index in inputs
+	text  string
 }
 
 // ResultMsg carries the result of run Seq.
@@ -400,6 +412,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 }
 
 func (m *Model) updateInput(msg tea.Msg) tea.Cmd {
+	if m.inputs[m.active].rejects(msg) {
+		return func() tea.Msg { return ReadOnlyMsg{} }
+	}
 	changed, now, cmd := m.inputs[m.active].update(msg, m.limits)
 	switch {
 	case !changed:
@@ -425,12 +440,35 @@ func (m *Model) Large() bool {
 }
 
 // ClearInput empties the focused input (or the first one) and leaves large
-// input mode.
+// input mode. UndoInput brings the text back.
 func (m *Model) ClearInput() tea.Cmd {
 	if !m.HasInput() {
 		return nil
 	}
+	m.remember("")
 	m.inputs[m.active].clear()
+	return m.runNow()
+}
+
+// remember keeps the active input's content before next replaces it.
+func (m *Model) remember(next string) {
+	if old := m.inputs[m.active].value(); old != next {
+		m.undo = undo{ok: true, input: m.active, text: old}
+	}
+}
+
+// CanUndo reports whether UndoInput has something to restore.
+func (m *Model) CanUndo() bool { return m.undo.ok }
+
+// UndoInput restores what the last ClearInput or SetInput overwrote. It
+// swaps the two texts, so a second call goes back and nothing is lost.
+func (m *Model) UndoInput() tea.Cmd {
+	if !m.undo.ok {
+		return nil
+	}
+	f, text := m.inputs[m.undo.input], m.undo.text
+	m.undo.text = f.value()
+	f.setValue(text, m.limits)
 	return m.runNow()
 }
 
@@ -443,6 +481,7 @@ func (m *Model) SetInput(text string) tea.Cmd {
 	if m.focus != FocusInput {
 		m.active = 0
 	}
+	m.remember(text)
 	m.inputs[m.active].setValue(text, m.limits)
 	return m.runNow()
 }
@@ -566,6 +605,10 @@ func (m *Model) HandleResult(msg ResultMsg) {
 // Output returns the text of the last successful run.
 func (m *Model) Output() string { return m.result.Text }
 
+// Outdated reports whether Output belongs to an earlier input or options:
+// the last run failed, or the current one has not finished.
+func (m *Model) Outdated() bool { return m.err != nil || m.stale || m.running }
+
 // Err returns the error of the last run, if any.
 func (m *Model) Err() error { return m.err }
 
@@ -608,7 +651,8 @@ func (m *Model) outputBody() string {
 	lines = lines[:max(min(len(lines), h-len(ex)), 0)]
 	rows := slices.Clone(ex)
 	if len(lines) > 0 {
-		rows = append(rows, m.styles.OutputStale.Render(strings.Join(lines, "\n")))
+		// Without its colours: their resets would cancel the dimming.
+		rows = append(rows, m.styles.OutputStale.Render(ansi.Strip(strings.Join(lines, "\n"))))
 	}
 	return strings.Join(rows, "\n")
 }

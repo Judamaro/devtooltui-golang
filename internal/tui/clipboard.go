@@ -50,6 +50,9 @@ func (a *App) copyOutput() tea.Cmd {
 	if ws == nil || ws.Output() == "" {
 		return flash("no output to copy")
 	}
+	if why := a.outdated(ws); why != "" {
+		return flash("not copied: " + why)
+	}
 	out := ws.Output()
 	clip := a.opts.Clipboard
 	if clip == nil || clip.UseOSC52() {

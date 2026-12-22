@@ -9,6 +9,7 @@ import (
 // PromptDoneMsg is sent when the prompt is confirmed with Enter.
 type PromptDoneMsg struct {
 	ID, Value string
+	Confirmed bool // Enter again on a value whose notice asked to confirm
 }
 
 // Prompt asks for a short text (e.g. the path for Ctrl+S) in a box drawn
@@ -20,6 +21,8 @@ type Prompt struct {
 	keys      KeyMap
 	width     int // the screen, from SetSize
 	height    int
+	notice    string // replaces the hint until the value changes
+	confirm   bool   // the notice asks for a second Enter
 }
 
 // SetSize tells the prompt the screen size (on open and on resize).
@@ -28,14 +31,21 @@ func (p *Prompt) SetSize(width, height int) {
 	p.input.SetWidth(max(boxWidth(width)-6, 1))
 }
 
+// SetNotice shows why the value was not accepted; the prompt stays open.
+// With confirm, another Enter on the same value sends Confirmed.
+func (p *Prompt) SetNotice(text string, confirm bool) { p.notice, p.confirm = text, confirm }
+
 // box renders the prompt and where it goes, a pure function of the state.
 func (p *Prompt) box() (string, geometry, bool) {
 	boxW := boxWidth(p.width)
 	if boxW < 20 {
 		return "", geometry{}, false
 	}
-	body := p.styles.Title.Render(p.title) + "\n" + p.input.View() + "\n" +
-		p.styles.Detail.Render("enter confirm · esc cancel")
+	hint := p.styles.Detail.Render("enter confirm · esc cancel")
+	if p.notice != "" {
+		hint = p.styles.Warning.Render(p.notice)
+	}
+	body := p.styles.Title.Render(p.title) + "\n" + p.input.View() + "\n" + hint
 	box := p.styles.Box.Width(boxW).Render(body)
 	return box, place(box, p.width, p.height), true
 }
@@ -68,12 +78,16 @@ func (p *Prompt) Update(msg tea.Msg) tea.Cmd {
 		case key.Matches(k, p.keys.Close):
 			return func() tea.Msg { return ClosedMsg{} }
 		case key.Matches(k, p.keys.Choose):
-			done := PromptDoneMsg{ID: p.id, Value: p.input.Value()}
+			done := PromptDoneMsg{ID: p.id, Value: p.input.Value(), Confirmed: p.confirm}
 			return func() tea.Msg { return done }
 		}
 	}
+	before := p.input.Value()
 	var cmd tea.Cmd
 	p.input, cmd = p.input.Update(msg)
+	if p.input.Value() != before {
+		p.SetNotice("", false)
+	}
 	return cmd
 }
 
