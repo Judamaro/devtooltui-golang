@@ -133,7 +133,7 @@ func ThemeFor(dark bool) Theme {
 		Dark:  dark,
 		Frame: frameStyles(accent, muted),
 		Palette: palette.Styles{
-			Box:      lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(accent).Padding(0, 1),
+			Box:      lipgloss.NewStyle().Border(lipgloss.ThickBorder()).BorderForeground(accent).Padding(0, 1),
 			Title:    lipgloss.NewStyle().Bold(true).Foreground(accent),
 			Item:     lipgloss.NewStyle(),
 			Selected: lipgloss.NewStyle().Bold(true).Foreground(accent),

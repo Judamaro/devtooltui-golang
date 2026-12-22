@@ -49,7 +49,7 @@ func TestBoxSizeWithANSI(t *testing.T) {
 			}
 		}
 	}
-	if plain := ansi.Strip(Box("T", "a", 5, 3, true, s)); plain != "┌T──┐\n│a  │\n└───┘" {
+	if plain := ansi.Strip(Box("T", "a", 5, 3, true, s)); plain != "┏T━━┓\n┃a  ┃\n┗━━━┛" {
 		t.Errorf("focused box = %q", plain)
 	}
 }

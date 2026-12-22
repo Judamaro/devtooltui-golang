@@ -1,5 +1,5 @@
 // Package frame draws the boxes that group the TUI sections: a square
-// border with the title inside its top edge.
+// border with the title inside its top edge, heavy when it has the focus.
 //
 //	┌Input──────┐
 //	│  1 {"a":1}│
@@ -33,21 +33,21 @@ func BoxFooter(title, footer, body string, w, h int, focused bool, s Styles) str
 	if w < 2 || h < 2 {
 		return body
 	}
-	border, titleStyle := s.Border, s.Title
-	if focused {
-		border, titleStyle = s.BorderFocused, s.TitleFocused
+	border, titleStyle, line := s.Border, s.Title, lipgloss.NormalBorder()
+	if focused { // heavy lines: the focus must also show without colours
+		border, titleStyle, line = s.BorderFocused, s.TitleFocused, lipgloss.ThickBorder()
 	}
 	inner := w - 2
 
-	top := border.Render("┌")
+	top := border.Render(line.TopLeft)
 	t := ansi.Truncate(title, inner, "…")
 	if t != "" {
 		top += titleStyle.Render(t)
 	}
-	top += border.Render(strings.Repeat("─", inner-ansi.StringWidth(t)) + "┐")
+	top += border.Render(strings.Repeat(line.Top, inner-ansi.StringWidth(t)) + line.TopRight)
 
 	lines := strings.Split(body, "\n")
-	side := border.Render("│")
+	side := border.Render(line.Left)
 	rows := make([]string, 0, h)
 	rows = append(rows, top)
 	for i := range h - 2 {
@@ -61,6 +61,6 @@ func BoxFooter(title, footer, body string, w, h int, focused bool, s Styles) str
 		rows = append(rows, side+line+side)
 	}
 	f := ansi.Truncate(footer, inner, "…")
-	rows = append(rows, border.Render("└")+f+border.Render(strings.Repeat("─", inner-ansi.StringWidth(f))+"┘"))
+	rows = append(rows, border.Render(line.BottomLeft)+f+border.Render(strings.Repeat(line.Bottom, inner-ansi.StringWidth(f))+line.BottomRight))
 	return strings.Join(rows, "\n")
 }

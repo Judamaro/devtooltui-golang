@@ -17,7 +17,7 @@ var keys = palette.KeyMap{
 }
 
 var items = []palette.Item{
-	{Kind: palette.ToolItem, ID: "json-format", Title: "JSON", Detail: "Formateadores", Search: "pretty minify"},
+	{Kind: palette.ToolItem, ID: "json-format", Title: "JSON", Detail: "Formateadores", Keywords: []string{"pretty", "minify"}},
 	{Kind: palette.ToolItem, ID: "base64", Title: "Base64", Detail: "Codificadores"},
 	{Kind: palette.ActionItem, ID: "copy", Title: "Copy output", Detail: "ctrl+y"},
 }
@@ -43,6 +43,9 @@ func TestFilter(t *testing.T) {
 		{"pretty", "json-format"},
 		{"copy", "copy"},
 		{"zzz", ""},
+		{">", "copy"},
+		{"> cop", "copy"},
+		{">json", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.q, func(t *testing.T) {

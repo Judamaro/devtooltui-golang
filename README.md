@@ -103,7 +103,7 @@ devtooltui --clipboard  # open the tool that matches the clipboard
 | Key | Action |
 | --- | --- |
 | `Tab` / `Shift+Tab` | Cycle focus: sidebar, options, inputs, output |
-| `Ctrl+P` | Command palette: search for a tool or action |
+| `Ctrl+P` | Command palette: search for a tool or action (`>` lists only the actions) |
 | `/` | Filter the sidebar |
 | `Ctrl+Y` / `Ctrl+O` | Copy the output / paste into the input |
 | Terminal paste | Goes to the focused text field, or to the tool's input from any other panel |

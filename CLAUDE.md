@@ -184,7 +184,7 @@ since v1.4, `json-string` (registered in that order in
   implement `overlay` (`overlay.go`) in the `App.overlays` stack, whose
   top gets keys, clicks and leftover messages.
 - Every section is a `frame.Box` (square border, title in the top edge,
-  accent border when focused): Tools (the sidebar, 26 columns), the tool
+  heavy accent border when focused): Tools (the sidebar, 26 columns), the tool
   (`Name · Description` with the options), each input and Output. Sizes
   passed to the sidebar, textareas and viewports are the box interiors
   (2 columns and 2 rows less); `workspace.resize` keeps the box heights in
@@ -199,6 +199,8 @@ since v1.4, `json-string` (registered in that order in
   from their last `Overlay`. Tests click on text found in the rendered view.
 - Tab focus: sidebar → options → input → output (panels that do not apply
   are skipped).
+- The palette and the sidebar filter match with `internal/tui/match` (exact
+  name, exact keyword, prefix, then fuzzy within one word).
 - The focused option's choices, range and `Option.Help` show in the bottom
   edge of its box (`options.Hint`, `frame.BoxFooter`).
 - Options: ↑/↓ changes option, ←/→ changes value, space flips a Toggle.

@@ -39,11 +39,7 @@ func (a *App) actions() []action {
 }
 
 func toolItem(s tool.Spec) palette.Item {
-	search := s.ID
-	for _, kw := range s.Keywords {
-		search += " " + kw
-	}
-	return palette.Item{Kind: palette.ToolItem, ID: s.ID, Title: s.Name, Detail: string(s.Category), Search: search}
+	return palette.Item{Kind: palette.ToolItem, ID: s.ID, Title: s.Name, Detail: string(s.Category), Keywords: s.Keywords}
 }
 
 func (a *App) paletteItems() []palette.Item {

@@ -4,6 +4,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -638,17 +639,44 @@ func (m *Model) View() string {
 	switch {
 	case m.split():
 		lw := w / 2
-		left := frame.Box(m.inputs[0].spec.Label, m.inputs[0].view(), lw, m.inH[0], m.inputFocused(0), fs)
-		right := frame.Box(m.inputs[1].spec.Label, m.inputs[1].view(), w-lw, m.inH[0], m.inputFocused(1), fs)
+		left := frame.BoxFooter(m.inputs[0].spec.Label, m.inputPos(0), m.inputs[0].view(), lw, m.inH[0], m.inputFocused(0), fs)
+		right := frame.BoxFooter(m.inputs[1].spec.Label, m.inputPos(1), m.inputs[1].view(), w-lw, m.inH[0], m.inputFocused(1), fs)
 		parts = append(parts, lipgloss.JoinHorizontal(lipgloss.Top, left, right))
 	default:
 		for i, f := range m.inputs {
-			parts = append(parts, frame.Box(f.spec.Label, f.view(), w, m.inH[i], m.inputFocused(i), fs))
+			parts = append(parts, frame.BoxFooter(f.spec.Label, m.inputPos(i), f.view(), w, m.inH[i], m.inputFocused(i), fs))
 		}
 	}
-	parts = append(parts, frame.Box("Output", m.outputBody(), w, m.outH, m.focus == FocusOutput, fs))
+	parts = append(parts, frame.BoxFooter("Output", m.outputPos(), m.outputBody(), w, m.outH, m.focus == FocusOutput, fs))
 	lines := strings.Split(strings.Join(parts, "\n"), "\n")
 	return strings.Join(lines[:min(len(lines), max(m.height, 1))], "\n")
+}
+
+// position says which lines v shows, when they are not all of them.
+func (m *Model) position(v *viewport.Model) string {
+	total, first := v.TotalLineCount(), v.YOffset()
+	if total <= v.Height() {
+		return ""
+	}
+	return m.styles.Description.Render(fmt.Sprintf("lines %d–%d of %d", first+1, min(first+v.Height(), total), total))
+}
+
+// outputPos is the position in the output; not after an error, whose
+// excerpt covers part of it.
+func (m *Model) outputPos() string {
+	if m.err != nil {
+		return ""
+	}
+	return m.position(&m.output)
+}
+
+// inputPos is the position in a large input: the textarea has its own line
+// numbers.
+func (m *Model) inputPos(i int) string {
+	if !m.inputs[i].large {
+		return ""
+	}
+	return m.position(&m.inputs[i].largeView)
 }
 
 // outputBody is the output viewport or, after an error, the excerpt above

@@ -4,13 +4,15 @@ package palette
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/sahilm/fuzzy"
+
+	"github.com/Judamaro/devtooltui-golang/internal/tui/match"
 )
 
 // Kind tells tools from actions.
@@ -23,11 +25,11 @@ const (
 
 // Item is a palette entry.
 type Item struct {
-	Kind   Kind
-	ID     string // tool or action ID
-	Title  string
-	Detail string // category or shortcut
-	Search string // extra text to search (keywords)
+	Kind     Kind
+	ID       string // tool or action ID
+	Title    string
+	Detail   string   // category or shortcut
+	Keywords []string // other words to search for
 }
 
 // ChosenMsg is sent when an item is chosen with Enter.
@@ -119,8 +121,8 @@ func (m *Model) box() (string, geometry, bool) {
 			lines = append(lines, m.styles.Item.Render("  "+row))
 		}
 	}
-	if len(m.filtered) > maxRows {
-		lines = append(lines, m.styles.Detail.Render(fmt.Sprintf("  %d of %d", end-start, len(m.filtered))))
+	if foot := m.footer(start, end); foot != "" {
+		lines = append(lines, m.styles.Detail.Render("  "+foot))
 	}
 	box := m.styles.Box.Width(boxW).Render(strings.Join(lines, "\n"))
 	return box, place(box, m.width, m.height), true
@@ -169,21 +171,43 @@ func (m *Model) Init() tea.Cmd { return textinput.Blink }
 // Filtered returns the visible items (for tests).
 func (m *Model) Filtered() []Item { return m.filtered }
 
+// actionPrefix at the start of the search lists only the actions.
+const actionPrefix = ">"
+
 func (m *Model) filter() {
-	q := strings.TrimSpace(m.input.Value())
-	if q == "" {
-		m.filtered = m.items
-	} else {
-		targets := make([]string, len(m.items))
-		for i, it := range m.items {
-			targets[i] = it.Title + " " + it.ID + " " + it.Search
-		}
-		m.filtered = m.filtered[:0:0]
-		for _, match := range fuzzy.Find(q, targets) {
-			m.filtered = append(m.filtered, m.items[match.Index])
+	q, onlyActions := strings.CutPrefix(strings.TrimSpace(m.input.Value()), actionPrefix)
+	var from []Item
+	var entries []match.Entry
+	for _, it := range m.items {
+		if !onlyActions || it.Kind == ActionItem {
+			from = append(from, it)
+			entries = append(entries, match.Entry{Names: []string{it.Title, it.ID}, Keywords: it.Keywords})
 		}
 	}
+	m.filtered = nil
+	for _, i := range match.Find(q, entries) {
+		m.filtered = append(m.filtered, from[i])
+	}
 	m.cursor = min(m.cursor, max(len(m.filtered)-1, 0))
+}
+
+// footer says which part of the list is visible and how to reach the
+// actions, which come after every tool.
+func (m *Model) footer(start, end int) string {
+	var parts []string
+	if len(m.filtered) > maxRows {
+		parts = append(parts, fmt.Sprintf("%d–%d of %d", start+1, end, len(m.filtered)))
+	}
+	if m.input.Value() == "" && m.mixed() {
+		parts = append(parts, "type "+actionPrefix+" for actions")
+	}
+	return strings.Join(parts, " · ")
+}
+
+// mixed reports whether the list has both tools and actions.
+func (m *Model) mixed() bool {
+	isAction := func(it Item) bool { return it.Kind == ActionItem }
+	return slices.ContainsFunc(m.items, isAction) && !isAction(m.items[0])
 }
 
 // Update handles keys and typing.

@@ -1,19 +1,19 @@
 ┌Tools───────────────────┐┌Base64 · Encode and decode standard or URL-safe Base64────────────────────────────┐
 │Encoders                ││Mode: ◀ encode ▶   Alphabet: ◀ standard ▶   Padding: [x]   Output: ◀ auto ▶       │
 │  ▸ Base64              │└──────────────────────────────────────────────────────────────────────────────────┘
-│                        │┌Input─────────────────────────────────────────────────────────────────────────────┐
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        ││hello world                                                                       │
-│                        │└──────────────────────────────────────────────────────────────────────────────────┘
+│                        │┏Input━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┃hello world                                                                       ┃
+│                        │┗lines 1–11 of 3501━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 │                        │┌Output────────────────────────────────────────────────────────────────────────────┐
 │                        ││aGVsbG8gd29ybGQKaGVsbG8gd29ybGQKaGVsbG8gd29ybGQKaGVsbG8gd29ybGQKaGVsbG8gd29ybGQKaG│
 │                        ││                                                                                  │

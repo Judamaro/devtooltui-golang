@@ -300,3 +300,31 @@ func TestOutdatedOutputIsDimmed(t *testing.T) {
 		t.Errorf("the previous output is not dimmed evenly: want %q", want)
 	}
 }
+
+func TestScrollPosition(t *testing.T) {
+	a := newAppWith(t, 100, 30, formatters.JSONFormat{})
+	press(a, "tab", "tab", "[1]")
+	if strings.Contains(plainView(a), "lines 1–") {
+		t.Error("a short output shows a position")
+	}
+	send(a, keyCtrl('l'))
+	send(a, tea.PasteMsg{Content: "[" + strings.Repeat("1,", 50) + "1]"}) // 53 lines
+	if v := plainView(a); !strings.Contains(v, "lines 1–") || !strings.Contains(v, " of 53") {
+		t.Errorf("no position:\n%s", v)
+	}
+	press(a, "tab", "down")
+	if v := plainView(a); !strings.Contains(v, "lines 2–") {
+		t.Errorf("the position did not move:\n%s", v)
+	}
+}
+
+// Without colours the focused box still differs from the others.
+func TestFocusShowsWithoutColour(t *testing.T) {
+	a := newApp(t, 100, 30)
+	for _, title := range []string{"Tools", "Base64", "Input", "Output"} {
+		if v := plainView(a); !strings.Contains(v, "┏"+title) || strings.Count(v, "┏") != 1 {
+			t.Errorf("%s is not the only box with a heavy border:\n%s", title, v)
+		}
+		press(a, "tab")
+	}
+}

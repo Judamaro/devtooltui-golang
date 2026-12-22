@@ -10,9 +10,9 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/sahilm/fuzzy"
 
 	"github.com/Judamaro/devtooltui-golang/internal/registry"
+	"github.com/Judamaro/devtooltui-golang/internal/tui/match"
 )
 
 // Styles are defined by tui/theme.go.
@@ -36,7 +36,7 @@ type entry struct {
 	header string // non-empty = category header
 	id     string
 	name   string
-	search string // name, ID and keywords
+	search match.Entry
 }
 
 // Model is the sidebar. The cursor only rests on visible tools.
@@ -60,7 +60,7 @@ func New(groups []registry.Group, styles Styles, keys KeyMap) Model {
 		for _, t := range g.Tools {
 			s := t.Spec()
 			m.entries = append(m.entries, entry{id: s.ID, name: s.Name,
-				search: s.Name + " " + s.ID + " " + strings.Join(s.Keywords, " ")})
+				search: match.Entry{Names: []string{s.Name, s.ID}, Keywords: s.Keywords}})
 			if m.cursor < 0 {
 				m.cursor = len(m.entries) - 1
 			}
@@ -143,14 +143,13 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 // a visible tool (the current one if it is still visible).
 func (m *Model) applyFilter() {
 	m.visible = make([]bool, len(m.entries))
-	q := strings.TrimSpace(m.filter)
 	header := -1
 	for i, e := range m.entries {
 		if e.header != "" {
 			header = i
 			continue
 		}
-		if q == "" || len(fuzzy.Find(q, []string{e.search})) > 0 {
+		if len(match.Find(m.filter, []match.Entry{e.search})) > 0 {
 			m.visible[i] = true
 			if header >= 0 {
 				m.visible[header] = true
