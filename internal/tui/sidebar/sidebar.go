@@ -103,6 +103,9 @@ func (m *Model) Focus()             { m.focused = true }
 func (m *Model) Blur()              { m.focused, m.filtering = false, false }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
+	if p, ok := msg.(tea.PasteMsg); ok && m.filtering { // pasted into the filter
+		msg = tea.KeyPressMsg{Text: strings.Join(strings.Fields(p.Content), " ")}
+	}
 	k, ok := msg.(tea.KeyPressMsg)
 	if !ok || m.cursor < 0 {
 		return nil

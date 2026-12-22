@@ -26,6 +26,8 @@ func TestText(t *testing.T) {
 		{"waiting for f5", statusbar.Status{Stale: true}, "● press f5 to run"},
 		{"large input", statusbar.Status{LargeBytes: 40000, LargeLines: 2, Elapsed: 5 * time.Microsecond},
 			"⚠ 39.1 KB · 2 lines · read-only (f5 run, ctrl+e edit) · ✓ 5 µs"},
+		{"ready", statusbar.Status{Ready: "ready · paste text", Elapsed: time.Second}, "ready · paste text"},
+		{"error beats ready", statusbar.Status{Ready: "ready", Err: errors.New("x")}, "✗ x"},
 		{"flash goes first", statusbar.Status{Flash: "saved x", Note: "no colour", Err: errors.New("bad")}, "saved x · ✗ bad · no colour"},
 	}
 	for _, tt := range tests {

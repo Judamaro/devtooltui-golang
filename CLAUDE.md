@@ -224,6 +224,10 @@ since v1.4, `json-string` (registered in that order in
   stays open until `savedMsg`; an existing file needs a second Enter
   (`PromptDoneMsg.Confirmed`). `ctrl+z` swaps back what the last clear or
   replace overwrote (one step per tool).
+- `App.paste` routes a terminal paste to the focused text field or, from any
+  other panel, to the first input. Choosing a tool in the palette focuses its
+  input. While `Workspace.Waiting` (no input and no result), the statusbar shows `Status.Ready` instead
+  of a green result.
 - `F5` runs (`Live: false` tools and large input mode).
 - Overlays (`Ctrl+P` palette, `Ctrl+S` prompt, `?` help) live in
   `internal/tui/palette` and are drawn with `palette.Place` (lipgloss

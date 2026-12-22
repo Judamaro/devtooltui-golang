@@ -145,7 +145,7 @@ func (m *Model) update(msg tea.Msg) (changed bool, cmd tea.Cmd) {
 	}
 	it := &m.items[m.cursor]
 	k, isKey := msg.(tea.KeyPressMsg)
-	if !isKey {
+	if _, paste := msg.(tea.PasteMsg); !isKey && !paste { // a paste edits the value, as keys do
 		if it.input != nil {
 			*it.input, cmd = it.input.Update(msg)
 		}

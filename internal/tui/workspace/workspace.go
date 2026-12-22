@@ -429,6 +429,21 @@ func (m *Model) updateInput(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
+// Waiting reports whether the tool has nothing to show until it gets an
+// input. Tools with a result of their own (uuid, hash) are not waiting; two
+// inputs are for comparing, so without any the result means nothing.
+func (m *Model) Waiting() bool {
+	if len(m.inputs) < 2 && m.result.Text != "" {
+		return false
+	}
+	for _, f := range m.inputs {
+		if f.large || f.ta.Length() > 0 {
+			return false
+		}
+	}
+	return m.HasInput()
+}
+
 // Large reports whether any input is in read-only mode.
 func (m *Model) Large() bool {
 	for _, f := range m.inputs {

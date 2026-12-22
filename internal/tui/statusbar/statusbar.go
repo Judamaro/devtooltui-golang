@@ -14,7 +14,7 @@ import (
 
 // Styles are defined by tui/theme.go.
 type Styles struct {
-	OK, Error, Warning, Running, Help lipgloss.Style
+	OK, Error, Warning, Running, Ready, Help lipgloss.Style
 }
 
 // Status is what the bar shows about the active tool.
@@ -22,6 +22,7 @@ type Status struct {
 	Running    bool
 	Stale      bool // the input changed and F5 must be pressed
 	Err        error
+	Ready      string // no input yet: what to do, instead of the result
 	Elapsed    time.Duration
 	Meta       []tool.KV
 	LargeBytes int // > 0: the input is in read-only mode
@@ -65,6 +66,8 @@ func Text(st Status, s Styles) string {
 		parts = append(parts, s.Error.Render("✗ "+st.Err.Error()))
 	case st.Stale:
 		parts = append(parts, s.Warning.Render("● press f5 to run"))
+	case st.Ready != "":
+		parts = append(parts, s.Ready.Render(st.Ready))
 	default:
 		ok := []string{"✓ " + FormatDuration(st.Elapsed)}
 		for _, kv := range st.Meta {

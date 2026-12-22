@@ -146,6 +146,7 @@ func ThemeFor(dark bool) Theme {
 			Error:   lipgloss.NewStyle().Foreground(errC),
 			Warning: lipgloss.NewStyle().Foreground(warn),
 			Running: lipgloss.NewStyle().Foreground(muted),
+			Ready:   lipgloss.NewStyle(),
 			Help:    lipgloss.NewStyle(), // the hints bring their own colours
 		},
 		Sidebar: sidebar.Styles{

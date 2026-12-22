@@ -87,3 +87,18 @@ func TestDetectTieOpensPicker(t *testing.T) {
 		t.Errorf("active = %q, output = %q, focus = %d", a.active, a.workspace().Output(), a.focus)
 	}
 }
+
+func TestPaletteFocusesTheInput(t *testing.T) {
+	a := newAppWith(t, 100, 30, tools.All()...) // focus on the sidebar
+	for _, tt := range []struct {
+		query string
+		want  focus
+	}{{"b64", focusInput}, {"password", focusOptions}} {
+		send(a, keyCtrl('p'))
+		press(a, tt.query)
+		send(a, keyEnter())
+		if a.focus != tt.want {
+			t.Errorf("%s: focus = %d, want %d", tt.query, a.focus, tt.want)
+		}
+	}
+}

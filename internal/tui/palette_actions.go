@@ -61,7 +61,8 @@ func (a *App) openPalette(title string, items []palette.Item) tea.Cmd {
 	return a.pushOverlay(palette.New(title, items, a.theme.Palette, a.keys.Palette))
 }
 
-// choose closes the palette and runs what was chosen.
+// choose closes the palette and runs what was chosen. A tool opens ready to
+// type: the focus goes to its input or, without one, to its options.
 func (a *App) choose(it palette.Item) tea.Cmd {
 	text := a.pendingText
 	a.popOverlay()
@@ -77,7 +78,14 @@ func (a *App) choose(it palette.Item) tea.Cmd {
 		return a.jumpTo(it.ID, text)
 	}
 	a.sidebar.Select(it.ID)
-	return a.activate(it.ID)
+	cmd := a.activate(it.ID)
+	switch ws := a.workspace(); {
+	case ws.HasInput():
+		return tea.Batch(cmd, a.setFocus(focusInput))
+	case ws.HasOptions():
+		return tea.Batch(cmd, a.setFocus(focusOptions))
+	}
+	return cmd
 }
 
 func (a *App) toggleSidebar() tea.Cmd {

@@ -106,6 +106,7 @@ devtooltui --clipboard  # open the tool that matches the clipboard
 | `Ctrl+P` | Command palette: search for a tool or action |
 | `/` | Filter the sidebar |
 | `Ctrl+Y` / `Ctrl+O` | Copy the output / paste into the input |
+| Terminal paste | Goes to the focused text field, or to the tool's input from any other panel |
 | `Ctrl+D` | Detect the clipboard and jump to its tool |
 | `Ctrl+R` | Use the output as input (chain tools) |
 | `Ctrl+E` | Edit the input in `$EDITOR` |

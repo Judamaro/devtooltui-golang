@@ -42,8 +42,6 @@ Type "b64"
 Sleep 800ms
 Enter
 Sleep 500ms
-Tab
-Tab
 Type "hello world"
 Sleep 1s
 Ctrl+R
@@ -52,8 +50,6 @@ Ctrl+P
 Type "diff"
 Enter
 Sleep 500ms
-Tab
-Tab
 Type "one"
 Enter
 Type "two"

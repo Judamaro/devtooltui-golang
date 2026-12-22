@@ -181,6 +181,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, rewrap
 
+	case tea.PasteMsg:
+		if a.topOverlay() == nil {
+			return a, a.paste(msg)
+		}
+
 	case tea.MouseClickMsg:
 		if msg.Mouse().Button == tea.MouseLeft {
 			return a, a.click(msg.Mouse().X, msg.Mouse().Y)
@@ -346,6 +351,12 @@ func (a *App) render() string {
 	if a.flash != "" {
 		st.Flash = a.flash
 	}
+	if ws := a.workspace(); ws != nil && ws.Waiting() {
+		st.Ready = "ready · paste text"
+		if a.keys.DetectClip.Enabled() {
+			st.Ready += " or " + a.keys.DetectClip.Help().Key + " to detect the clipboard"
+		}
+	}
 	return body + "\n" + statusbar.View(st, a.help.View(a.keys), a.width, a.theme.Status)
 }
 
@@ -357,6 +368,26 @@ func (a *App) capturesText() bool {
 	}
 	ws := a.workspace()
 	return ws != nil && ws.CapturesText()
+}
+
+// paste sends a terminal paste to the text field with the focus or, from
+// any other panel, to the tool's first input, which takes the focus.
+func (a *App) paste(msg tea.PasteMsg) tea.Cmd {
+	if a.focus == focusSidebar && a.sidebar.Filtering() {
+		return a.sidebar.Update(msg)
+	}
+	ws := a.workspace()
+	if ws == nil {
+		return nil
+	}
+	if a.capturesText() {
+		return ws.Update(msg)
+	}
+	if !ws.HasInput() {
+		return flash("this tool has no input")
+	}
+	ws.FocusEdge(true)
+	return tea.Batch(a.setFocus(focusInput), ws.Update(msg))
 }
 
 func (a *App) activate(id string) tea.Cmd {
