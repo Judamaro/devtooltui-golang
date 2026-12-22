@@ -228,6 +228,11 @@ since v1.4, `json-string` (registered in that order in
   other panel, to the first input. Choosing a tool in the palette focuses its
   input. While `Workspace.Waiting` (no input and no result), the statusbar shows `Status.Ready` instead
   of a green result.
+- Statusbar hints: `App.hints` lists them for the focused panel, most useful
+  first, in shorter and shorter versions; `statusbar.View` draws the longest
+  that fits beside the whole status. The `?` help flows
+  `KeyMap.helpGroups()` in columns and scrolls when it does not fit: a new
+  global action must be in a group too.
 - `F5` runs (`Live: false` tools and large input mode).
 - Overlays (`Ctrl+P` palette, `Ctrl+S` prompt, `?` help) live in
   `internal/tui/palette` and are drawn with `palette.Place` (lipgloss

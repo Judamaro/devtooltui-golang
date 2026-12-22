@@ -115,7 +115,7 @@ devtooltui --clipboard  # open the tool that matches the clipboard
 | `Ctrl+Z` | Undo clearing or replacing the input |
 | `Ctrl+B` | Show or hide the sidebar |
 | `F5` | Run (large inputs or non-live tools) |
-| `?` | Show all shortcuts |
+| `?` / `F1` | Show all shortcuts (`F1` also while typing) |
 | `q` / `Ctrl+C` | Quit (`q` only outside text fields) |
 
 The mouse works too: click a box to focus it, a tool to open it, an option

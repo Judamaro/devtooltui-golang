@@ -28,6 +28,7 @@ const (
 	sidebarWidth    = 26  // the Tools box, border included
 	sidebarMinWidth = 90  // below this, the sidebar collapses
 	splitMinWidth   = 120 // from here on, two inputs sit side by side
+	readyMinWidth   = 64  // below this, "ready" leaves its room to the help hint
 )
 
 type focus int
@@ -269,7 +270,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, o.Update(msg)
 		}
 		switch {
-		case key.Matches(msg, a.keys.Help) && !a.capturesText():
+		case key.Matches(msg, a.keys.Help) && (msg.Text == "" || !a.capturesText()):
 			return a, a.openHelp()
 		case key.Matches(msg, a.keys.UseOutput):
 			return a, a.useOutput()
@@ -353,11 +354,41 @@ func (a *App) render() string {
 	}
 	if ws := a.workspace(); ws != nil && ws.Waiting() {
 		st.Ready = "ready · paste text"
-		if a.keys.DetectClip.Enabled() {
+		if a.keys.DetectClip.Enabled() && a.width >= readyMinWidth {
 			st.Ready += " or " + a.keys.DetectClip.Help().Key + " to detect the clipboard"
 		}
 	}
-	return body + "\n" + statusbar.View(st, a.help.View(a.keys), a.width, a.theme.Status)
+	return body + "\n" + statusbar.View(st, a.hints(), a.width, a.theme.Status)
+}
+
+// hints are the shortcuts that matter for the focused panel, most useful
+// first, in shorter and shorter versions for the statusbar. The help key is
+// in all of them.
+func (a *App) hints() []string {
+	k := a.keys
+	pair := func(x, y key.Binding, desc string) key.Binding {
+		return key.NewBinding(key.WithKeys(x.Keys()...), key.WithHelp(x.Help().Key+"/"+y.Help().Key, desc))
+	}
+	var keys []key.Binding
+	switch {
+	case a.focus == focusSidebar && a.sidebar.Filtering():
+		keys = []key.Binding{k.Sidebar.EndFilter, k.Sidebar.ClearFilter}
+	case a.focus == focusSidebar:
+		keys = []key.Binding{k.NextFocus, k.OpenPalette, k.Sidebar.Filter, k.CopyOutput}
+	case a.focus == focusOptions:
+		keys = []key.Binding{k.NextFocus, pair(k.Options.Prev, k.Options.Next, "option"),
+			pair(k.Options.Decrease, k.Options.Increase, "change"), k.OpenPalette}
+	case a.focus == focusOutput:
+		keys = []key.Binding{k.NextFocus, k.CopyOutput, k.SaveOutput, k.OpenPalette}
+	default:
+		keys = []key.Binding{k.NextFocus, k.OpenPalette, k.CopyOutput}
+	}
+	helpKey := k.helpHint(a.capturesText())
+	var out []string
+	for n := len(keys); n >= 0; n-- {
+		out = append(out, a.help.ShortHelpView(append(slices.Clone(keys[:n]), helpKey)))
+	}
+	return out
 }
 
 func (a *App) workspace() *workspace.Model { return a.spaces[a.active] }
@@ -429,7 +460,6 @@ func (a *App) layout() {
 		a.sidebar.SetSize(sidebarWidth-2, max(h-2, 1)) // inside the Tools box
 		w -= sidebarWidth
 	}
-	a.help.SetWidth(a.width)
 	if ws := a.workspace(); ws != nil {
 		ws.SetSplit(a.width >= splitMinWidth)
 		ws.SetSize(max(w, 1), h)

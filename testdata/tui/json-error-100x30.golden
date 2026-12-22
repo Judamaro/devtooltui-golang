@@ -27,4 +27,4 @@
 │                        ││                                                                        │
 │                        ││                                                                        │
 └────────────────────────┘└────────────────────────────────────────────────────────────────────────┘
-✗ 3:2: invalid character ',' after top-level value
+✗ 3:2: invalid character ',' after top-level value  tab focus • ctrl+p palette • f1 help

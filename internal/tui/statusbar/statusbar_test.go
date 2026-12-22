@@ -40,38 +40,38 @@ func TestText(t *testing.T) {
 }
 
 func TestView(t *testing.T) {
-	st := statusbar.Status{Err: &tool.InputError{Line: 1, Col: 2, Msg: strings.Repeat("largo ", 30)}}
+	hints := []string{"tab focus • ctrl+p palette • ? help", "tab focus • ? help", "? help"}
+	short := statusbar.Status{Elapsed: time.Microsecond}
+	long := statusbar.Status{Err: &tool.InputError{Line: 1, Col: 2, Msg: strings.Repeat("largo ", 30)}}
+	flash := statusbar.Status{Flash: "saved /home/someone/projects/output.json (12 B)"}
 	tests := []struct {
-		name     string
-		width    int
-		help     string
-		wantHelp bool
+		name  string
+		st    statusbar.Status
+		width int
+		left  string
+		right string // "" = no hints
 	}{
-		{"wide", 100, "tab focus • ctrl+c quit", true},
-		{"narrow hides the help", 30, "tab focus • ctrl+b sidebar • ctrl+c quit", false},
+		{"all fit", short, 60, "✓ 1 µs", hints[0]},
+		{"shorter", short, 40, "✓ 1 µs", hints[1]},
+		{"only help", short, 20, "✓ 1 µs", hints[2]},
+		{"none", short, 10, "✓ 1 µs", ""},
+		{"the status wins", long, 100, "✗ 1:2:", ""},
+		{"the flash is not cut", flash, 60, flash.Flash, ""},
+		{"same hints for a longer run", statusbar.Status{Elapsed: 999 * time.Millisecond}, 40, "✓ 999.0 ms", hints[1]},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ansi.Strip(statusbar.View(st, tt.help, tt.width, styles))
+			got := ansi.Strip(statusbar.View(tt.st, hints, tt.width, styles))
 			if w := ansi.StringWidth(got); w != tt.width {
 				t.Errorf("width = %d, want %d: %q", w, tt.width, got)
 			}
-			if strings.HasSuffix(got, tt.help) != tt.wantHelp {
-				t.Errorf("help visible = %v, want %v: %q", !tt.wantHelp, tt.wantHelp, got)
-			}
-			if !strings.HasPrefix(got, "✗ 1:2:") {
+			if !strings.HasPrefix(got, tt.left) {
 				t.Errorf("the status is not on the left: %q", got)
 			}
+			if !strings.HasSuffix(got, tt.right) || (tt.right == "") != !strings.Contains(got, "help") {
+				t.Errorf("hints = %q, want %q", got, tt.right)
+			}
 		})
-	}
-}
-
-func TestFlashBeatsHelp(t *testing.T) {
-	help := "tab focus • ? help"
-	flash := "saved /home/someone/projects/output.json (12 B)"
-	got := ansi.Strip(statusbar.View(statusbar.Status{Flash: flash}, help, 60, styles))
-	if !strings.HasPrefix(got, flash) || strings.Contains(got, "help") {
-		t.Errorf("the help cut the flash: %q", got)
 	}
 }
 

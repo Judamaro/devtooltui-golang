@@ -31,23 +31,29 @@ type Status struct {
 	Flash      string // answer to the last action; it goes first
 }
 
-// View returns a row exactly width columns wide.
-func View(st Status, help string, width int, s Styles) string {
+// View returns a row exactly width columns wide. hints are versions of the
+// contextual help from the longest to the shortest: the first one that fits
+// next to the whole status is drawn, or none.
+func View(st Status, hints []string, width int, s Styles) string {
 	left := Text(st, s)
-	right := s.Help.Render(help)
-	rw := lipgloss.Width(right)
-	// The help must not eat the status, nor cut the answer to an action.
-	if rw+1 > width/2 || (st.Flash != "" && lipgloss.Width(left)+1+rw > width) {
-		right, rw = "", 0
+	// Measured with the longest run time, so hints do not come and go with it.
+	widest := st
+	widest.Elapsed = 999 * time.Millisecond
+	room := width - max(lipgloss.Width(left), lipgloss.Width(Text(widest, s))) - minGap
+	right, rw := "", 0
+	for _, h := range hints {
+		if w := lipgloss.Width(h); w <= room {
+			right, rw = s.Help.Render(h), w
+			break
+		}
 	}
-	avail := width - rw
-	if rw > 0 {
-		avail-- // minimum gap
-	}
-	left = lipgloss.NewStyle().MaxWidth(avail).Render(left)
+	left = lipgloss.NewStyle().MaxWidth(width - rw).Render(left)
 	gap := max(width-lipgloss.Width(left)-rw, 0)
 	return left + strings.Repeat(" ", gap) + right
 }
+
+// minGap separates the status from the hints.
+const minGap = 2
 
 // Text is the status part, without the help.
 func Text(st Status, s Styles) string {

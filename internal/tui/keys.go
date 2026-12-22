@@ -43,7 +43,7 @@ func DefaultKeyMap() KeyMap {
 		ToggleSidebar: key.NewBinding(key.WithKeys("ctrl+b"), key.WithHelp("ctrl+b", "sidebar")),
 		Run:           key.NewBinding(key.WithKeys("f5"), key.WithHelp("f5", "run")),
 		ClearInput:    key.NewBinding(key.WithKeys("ctrl+l"), key.WithHelp("ctrl+l", "clear input")),
-		UndoInput:     key.NewBinding(key.WithKeys("ctrl+z"), key.WithHelp("ctrl+z", "undo clear/replace")),
+		UndoInput:     key.NewBinding(key.WithKeys("ctrl+z"), key.WithHelp("ctrl+z", "restore input")),
 		CopyOutput:    key.NewBinding(key.WithKeys("ctrl+y"), key.WithHelp("ctrl+y", "copy output")),
 		PasteInput:    key.NewBinding(key.WithKeys("ctrl+o"), key.WithHelp("ctrl+o", "paste")),
 		DetectClip:    key.NewBinding(key.WithKeys("ctrl+d"), key.WithHelp("ctrl+d", "detect clipboard")),
@@ -51,7 +51,7 @@ func DefaultKeyMap() KeyMap {
 		UseOutput:     key.NewBinding(key.WithKeys("ctrl+r"), key.WithHelp("ctrl+r", "output → input")),
 		EditInput:     key.NewBinding(key.WithKeys("ctrl+e"), key.WithHelp("ctrl+e", "edit in $EDITOR")),
 		SaveOutput:    key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "save output")),
-		Help:          key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
+		Help:          key.NewBinding(key.WithKeys("?", "f1"), key.WithHelp("?/f1", "help")),
 		Palette: palette.KeyMap{
 			Up:     key.NewBinding(key.WithKeys("up", "ctrl+k")),
 			Down:   key.NewBinding(key.WithKeys("down", "ctrl+j")),
@@ -64,8 +64,8 @@ func DefaultKeyMap() KeyMap {
 			Up:          key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
 			Down:        key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),
 			Filter:      key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter")),
-			EndFilter:   key.NewBinding(key.WithKeys("enter")),
-			ClearFilter: key.NewBinding(key.WithKeys("esc")),
+			EndFilter:   key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "keep filter")),
+			ClearFilter: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear filter")),
 		},
 		Options: options.KeyMap{
 			Prev:     key.NewBinding(key.WithKeys("up"), key.WithHelp("↑", "previous option")),
@@ -77,20 +77,35 @@ func DefaultKeyMap() KeyMap {
 	}
 }
 
-// ShortHelp implements help.KeyMap.
-func (k KeyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.NextFocus, k.OpenPalette, k.CopyOutput, k.Help}
+// helpGroup is a titled block of the full help (?).
+type helpGroup struct {
+	title string
+	keys  []key.Binding
 }
 
-// FullHelp implements help.KeyMap.
-func (k KeyMap) FullHelp() [][]key.Binding {
-	return [][]key.Binding{
-		{k.NextFocus, k.PrevFocus, k.ToggleSidebar, k.Run, k.ClearInput, k.UndoInput},
-		{k.OpenPalette, k.CopyOutput, k.PasteInput, k.DetectClip},
-		{k.Sidebar.Up, k.Sidebar.Down, k.Sidebar.Filter, k.Quit, k.QuitOutside},
-		{k.UseOutput, k.EditInput, k.SaveOutput, k.Help},
-		{k.Options.Prev, k.Options.Next, k.Options.Decrease, k.Options.Increase, k.Options.Toggle},
+// helpGroups lists every shortcut by what it acts on.
+func (k KeyMap) helpGroups() []helpGroup {
+	return []helpGroup{
+		{"General", []key.Binding{k.NextFocus, k.PrevFocus, k.OpenPalette, k.Help, k.Quit, k.QuitOutside}},
+		{"Input", []key.Binding{k.PasteInput, k.DetectClip, k.EditInput, k.ClearInput, k.UndoInput}},
+		{"Output", []key.Binding{k.CopyOutput, k.SaveOutput, k.UseOutput, k.Run}},
+		{"Tools", []key.Binding{k.Sidebar.Up, k.Sidebar.Down, k.Sidebar.Filter, k.ToggleSidebar}},
+		{"Options", []key.Binding{k.Options.Prev, k.Options.Next, k.Options.Decrease, k.Options.Increase, k.Options.Toggle}},
 	}
+}
+
+// typed reports whether a key name is a character that a text field takes.
+func typed(name string) bool { return name == "space" || len([]rune(name)) == 1 }
+
+// helpHint is the help key to show: while typing, only one that is not
+// text ("?" would be written). It is disabled when there is none.
+func (k KeyMap) helpHint(typing bool) key.Binding {
+	for _, name := range k.Help.Keys() {
+		if k.Help.Enabled() && (!typing || !typed(name)) {
+			return key.NewBinding(key.WithKeys(name), key.WithHelp(name, "help"))
+		}
+	}
+	return key.NewBinding(key.WithDisabled())
 }
 
 // actions names the bindings that [keys] in the config can change.
