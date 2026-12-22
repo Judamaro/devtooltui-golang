@@ -195,8 +195,10 @@ since v1.4, `json-string` (registered in that order in
   reuse the drawing code so a click lands on what is on screen:
   `sidebar.rows()`/`At`, `options.layout`/`Click`, `workspace.Click`/`Wheel`
   (box heights from `resize`), `field.clickAt` (walks the textarea cursor:
-  it has no mouse support) and the geometry the palette and the prompt keep
-  from their last `Overlay`. Tests click on text found in the rendered view.
+  it has no mouse support; `field.fit` sizes the line numbers, which the
+  textarea alone would fix at one digit) and the geometry the palette and the prompt keep
+  from their last `Overlay`. An open overlay gets the wheel in its `Update`.
+  Tests click on text found in the rendered view.
 - Tab focus: sidebar → options → input → output (panels that do not apply
   are skipped).
 - The palette and the sidebar filter match with `internal/tui/match` (exact

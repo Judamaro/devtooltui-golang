@@ -121,7 +121,7 @@ devtooltui --clipboard  # open the tool that matches the clipboard
 The mouse works too: click a box to focus it, a tool to open it, an option
 to select it (on `◀`/`▶` or a toggle, to change it), inside an input to move
 the cursor, and an item of the palette to run it; the wheel scrolls the box
-under the pointer. While the TUI uses the mouse, hold **Shift** to select
+under the pointer, or the open palette or help. While the TUI uses the mouse, hold **Shift** to select
 text with the terminal; `mouse = false` in the config turns it off.
 
 While the input has an error the previous output stays dimmed, and it cannot

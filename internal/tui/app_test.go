@@ -513,6 +513,14 @@ func TestThemes(t *testing.T) {
 		t.Fatal("auto did not switch to light on a white background")
 	}
 	light := noStatus(auto)
+	// bubbles' default greys (256 colours) are hard to read on white.
+	send(auto, keyCtrl('p'))
+	for _, grey := range []string{"38;5;240", "38;5;245", "38;5;249", "\x1b[37m"} {
+		if strings.Contains(light+auto.View().Content, grey) {
+			t.Errorf("the light theme draws text with %q", grey)
+		}
+	}
+	send(auto, tea.KeyPressMsg{Code: tea.KeyEscape})
 	if light == before {
 		t.Error("the view did not change with the light theme")
 	}

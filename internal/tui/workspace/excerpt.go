@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Judamaro/devtooltui-golang/internal/tool"
 )
@@ -99,5 +100,5 @@ func excerpt(line string, lineNo, col int, msg string, width int, st Styles) []s
 		note = st.ErrorText.Render(msg + " ^")
 	}
 	caret := st.Gutter.Render(blank) + strings.Repeat(" ", pad) + note
-	return []string{clip(src, width), clip(caret, width)}
+	return []string{clip(src, width), ansi.Truncate(caret, width, "…")}
 }

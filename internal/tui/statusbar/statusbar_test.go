@@ -68,6 +68,9 @@ func TestView(t *testing.T) {
 			if !strings.HasPrefix(got, tt.left) {
 				t.Errorf("the status is not on the left: %q", got)
 			}
+			if cut := strings.HasSuffix(got, "…"); cut != (tt.name == "the status wins") {
+				t.Errorf("a cut status must end in …, and only then: %q", got)
+			}
 			if !strings.HasSuffix(got, tt.right) || (tt.right == "") != !strings.Contains(got, "help") {
 				t.Errorf("hints = %q, want %q", got, tt.right)
 			}

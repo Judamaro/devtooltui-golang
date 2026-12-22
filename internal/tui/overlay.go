@@ -68,8 +68,8 @@ func topAs[T overlay](a *App) (T, bool) {
 }
 
 // helpOverlay is the full help (?): the shortcuts in titled groups, as many
-// side by side as fit. When it is taller than the screen ↑/↓ scroll it; any
-// other key or a click closes it.
+// side by side as fit. When it is taller than the screen ↑/↓ and the wheel
+// scroll it; any other key or a click closes it.
 type helpOverlay struct {
 	app           *App // the theme and keymap may change while it is open
 	width, height int
@@ -98,6 +98,15 @@ func (h *helpOverlay) scroll(delta int) {
 }
 
 func (h *helpOverlay) Update(msg tea.Msg) tea.Cmd {
+	if w, ok := msg.(tea.MouseWheelMsg); ok {
+		switch w.Button {
+		case tea.MouseWheelUp:
+			h.scroll(-1)
+		case tea.MouseWheelDown:
+			h.scroll(1)
+		}
+		return nil
+	}
 	k, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return nil

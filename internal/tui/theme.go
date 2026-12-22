@@ -33,9 +33,9 @@ type Theme struct {
 
 // colors are the ANSI colours a theme is built from.
 type colors struct {
-	accent, muted, err, ok, warn color.Color
-	chroma                       *chroma.Style
-	diff                         render.DiffStyles
+	accent, muted, err, ok, warn, cursor color.Color
+	chroma                               *chroma.Style
+	diff                                 render.DiffStyles
 }
 
 // darkChroma colours JSON, YAML and XML with ANSI colour names, which the
@@ -70,13 +70,13 @@ func paletteFor(dark bool) colors {
 	if dark {
 		return colors{
 			accent: lipgloss.Color("12"), muted: lipgloss.Color("8"), err: lipgloss.Color("9"),
-			ok: lipgloss.Color("10"), warn: lipgloss.Color("11"), chroma: darkChroma,
+			ok: lipgloss.Color("10"), warn: lipgloss.Color("11"), cursor: lipgloss.Color("7"), chroma: darkChroma,
 			diff: render.DiffStyles{Insert: fg("10"), Delete: fg("9"), Change: fg("11"), Hunk: fg("12")},
 		}
 	}
 	return colors{
 		accent: lipgloss.Color("4"), muted: lipgloss.Color("8"), err: lipgloss.Color("1"),
-		ok: lipgloss.Color("2"), warn: lipgloss.Color("3"), chroma: lightChroma,
+		ok: lipgloss.Color("2"), warn: lipgloss.Color("3"), cursor: lipgloss.Color("8"), chroma: lightChroma,
 		diff: render.DiffStyles{Insert: fg("2"), Delete: fg("1"), Change: fg("3"), Hunk: fg("4")},
 	}
 }
@@ -94,6 +94,33 @@ func helpStyles(accent, muted color.Color) help.Styles {
 		FullKey: key, FullDesc: desc, FullSeparator: sep,
 		Ellipsis: sep,
 	}
+}
+
+// inputStyles are the one-line fields (palette, prompts, text options).
+// bubbles' defaults use greys that vanish on a white background.
+func inputStyles(c colors) textinput.Styles {
+	state := textinput.StyleState{
+		Placeholder: lipgloss.NewStyle().Foreground(c.muted),
+		Suggestion:  lipgloss.NewStyle().Foreground(c.muted),
+		Prompt:      lipgloss.NewStyle().Foreground(c.accent),
+	}
+	s := textinput.DefaultStyles(true)
+	s.Focused, s.Blurred, s.Cursor.Color = state, state, c.cursor
+	return s
+}
+
+// textareaStyles are the inputs: the text in the terminal's own colour,
+// focused or not (the box shows the focus), and muted line numbers.
+func textareaStyles(dark bool, c colors) textarea.Styles {
+	muted := lipgloss.NewStyle().Foreground(c.muted)
+	s := textarea.DefaultStyles(dark)
+	for _, st := range []*textarea.StyleState{&s.Focused, &s.Blurred} {
+		st.Prompt, st.Text, st.Placeholder = lipgloss.NewStyle(), lipgloss.NewStyle(), muted
+		st.LineNumber, st.CursorLineNumber = muted, muted
+	}
+	s.Blurred.CursorLine = lipgloss.NewStyle()
+	s.Cursor.Color = c.cursor
+	return s
 }
 
 // frameStyles: muted lines, accent and bold title when the box has focus.
@@ -139,7 +166,7 @@ func ThemeFor(dark bool) Theme {
 			Selected: lipgloss.NewStyle().Bold(true).Foreground(accent),
 			Detail:   lipgloss.NewStyle().Foreground(muted),
 			Warning:  lipgloss.NewStyle().Foreground(warn),
-			Input:    textinput.DefaultStyles(dark),
+			Input:    inputStyles(c),
 		},
 		Status: statusbar.Styles{
 			OK:      lipgloss.NewStyle().Foreground(ok),
@@ -165,7 +192,7 @@ func ThemeFor(dark bool) Theme {
 				Value:   lipgloss.NewStyle(),
 				Focused: lipgloss.NewStyle().Foreground(accent).Bold(true),
 				Invalid: lipgloss.NewStyle().Foreground(errC),
-				Input:   textinput.DefaultStyles(dark),
+				Input:   inputStyles(c),
 			},
 			Gutter:      lipgloss.NewStyle().Foreground(muted),
 			Frame:       frameStyles(accent, muted),
@@ -173,7 +200,7 @@ func ThemeFor(dark bool) Theme {
 			ErrorText:   lipgloss.NewStyle().Foreground(errC),
 			ErrorMark:   lipgloss.NewStyle().Foreground(errC).Underline(true).Bold(true),
 			Render:      RenderStylesFor(dark),
-			Textarea:    textarea.DefaultStyles(dark),
+			Textarea:    textareaStyles(dark, c),
 		},
 		Help: helpStyles(accent, muted),
 	}

@@ -1,6 +1,8 @@
 package workspace
 
 import (
+	"math"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -19,6 +21,8 @@ type field struct {
 	large     bool
 	largeText string
 	largeView viewport.Model
+	width     int // inside the box
+	gutter    int // columns of the line numbers, from fit
 }
 
 func newField(spec tool.InputSpec, styles textarea.Styles) *field {
@@ -40,10 +44,41 @@ func (f *field) value() string {
 }
 
 func (f *field) setSize(w, h int) {
-	f.ta.SetWidth(w)
+	f.width = w
+	f.fit()
 	f.ta.SetHeight(max(h, 1))
 	f.largeView.SetWidth(w)
 	f.largeView.SetHeight(max(h, 1))
+}
+
+// digits is the width of the last line's number.
+func (f *field) digits() int { return len(strconv.Itoa(max(f.ta.LineCount(), 1))) }
+
+// withDigits returns ta with line numbers as wide as the last one. The
+// textarea takes their width from MaxHeight, which is 0 (no limit) here:
+// from line 10 on, it would push the text to the right. MaxHeight also
+// limits the lines and the height, so it is only set to measure and draw.
+func (f *field) withDigits() textarea.Model {
+	ta := f.ta
+	ta.MaxHeight = int(math.Pow10(f.digits())) - 1
+	return ta
+}
+
+// fit wraps the text to what the line numbers leave free. Call it when the
+// size, the number of lines or ShowLineNumbers change; it reports whether
+// the line numbers take another width.
+func (f *field) fit() bool {
+	gutter := 0
+	if f.ta.ShowLineNumbers {
+		gutter = f.digits() + 2 // a space on each side
+	}
+	changed := gutter != f.gutter
+	f.gutter = gutter
+	ta := f.withDigits()
+	ta.SetWidth(f.width)
+	ta.MaxHeight = 0
+	f.ta = ta
+	return changed
 }
 
 func (f *field) setLarge(s string) {
@@ -63,6 +98,7 @@ func (f *field) setValue(s string, lim Limits) {
 	}
 	f.ta.SetValue(s)
 	f.ta.ShowLineNumbers = len(s) <= lim.LineNumbersMaxBytes
+	f.fit()
 }
 
 func (f *field) clear() {
@@ -71,13 +107,15 @@ func (f *field) clear() {
 	f.largeView.SetContent("")
 	f.ta.Reset()
 	f.ta.ShowLineNumbers = true
+	f.fit()
 }
 
 func (f *field) view() string {
 	if f.large {
 		return f.largeView.View()
 	}
-	return f.ta.View()
+	ta := f.withDigits()
+	return ta.View()
 }
 
 // update handles a message and reports whether the value changed and whether
@@ -107,6 +145,9 @@ func (f *field) update(msg tea.Msg, lim Limits) (changed, now bool, cmd tea.Cmd)
 		return true, true, cmd
 	}
 	f.ta.ShowLineNumbers = len(after) <= lim.LineNumbersMaxBytes
+	if f.fit() {
+		f.ta, _ = f.ta.Update(nil) // lines may wrap elsewhere: keep the cursor in view
+	}
 	return true, false, cmd
 }
 
@@ -129,32 +170,34 @@ func exceeds(s string, lim Limits) bool {
 }
 
 // clickAt puts the cursor where the input was clicked: row and col are
-// inside the box. The textarea has no mouse support, so it walks there:
-// back to the start, down row visual rows (CursorDown follows soft wraps)
-// and to the column, past the line numbers. Past the text it stops at the
-// end of the line or at the last line. A large (read-only) input ignores it.
+// inside the box. The textarea has no mouse support, so it walks there from
+// the start. Every move scrolls to the cursor, so it goes first to the last
+// visible row, which leaves the view where it was, and then up to the
+// clicked one. Past the text it stops at the end of the line or at the last
+// line. A large (read-only) input ignores it.
 func (f *field) clickAt(row, col int) {
 	if f.large {
 		return
 	}
-	target := f.ta.ScrollYOffset() + max(row, 0)
+	first := f.ta.ScrollYOffset()
+	target := first + max(row, 0)
 	f.ta.MoveToBegin()
-	for range target {
-		line, off := f.ta.Line(), f.ta.LineInfo().RowOffset
-		f.ta.CursorDown()
-		if f.ta.Line() == line && f.ta.LineInfo().RowOffset == off {
-			break // the last visual row
-		}
+	at := 0 // the cursor's visual row
+	for at < max(target, first+f.ta.Height()-1) && f.moves(f.ta.CursorDown) {
+		at++
 	}
-	gutter := 0
-	if f.ta.ShowLineNumbers {
-		gutter = lineNumberWidth
+	for range at - target {
+		f.ta.CursorUp()
 	}
-	f.ta.SetCursorColumn(f.ta.LineInfo().StartColumn + max(col-gutter, 0))
+	f.ta.SetCursorColumn(f.ta.LineInfo().StartColumn + max(col-f.gutter, 0))
 }
 
-// lineNumberWidth is the column the textarea's line numbers take (" 1 ").
-const lineNumberWidth = 3
+// moves runs step and reports whether the cursor changed its visual row.
+func (f *field) moves(step func()) bool {
+	line, off := f.ta.Line(), f.ta.LineInfo().RowOffset
+	step()
+	return f.ta.Line() != line || f.ta.LineInfo().RowOffset != off
+}
 
 // wheel scrolls a large input's viewport, or moves the textarea's cursor
 // three lines, which scrolls it too.

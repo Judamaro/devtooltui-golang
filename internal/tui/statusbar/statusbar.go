@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Judamaro/devtooltui-golang/internal/tool"
 )
@@ -47,7 +48,7 @@ func View(st Status, hints []string, width int, s Styles) string {
 			break
 		}
 	}
-	left = lipgloss.NewStyle().MaxWidth(width - rw).Render(left)
+	left = ansi.Truncate(left, width-rw, "…")
 	gap := max(width-lipgloss.Width(left)-rw, 0)
 	return left + strings.Repeat(" ", gap) + right
 }

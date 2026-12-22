@@ -210,8 +210,17 @@ func (m *Model) mixed() bool {
 	return slices.ContainsFunc(m.items, isAction) && !isAction(m.items[0])
 }
 
-// Update handles keys and typing.
+// Update handles keys, the wheel (one item per notch) and typing.
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
+	if w, ok := msg.(tea.MouseWheelMsg); ok {
+		switch w.Button {
+		case tea.MouseWheelUp:
+			m.move(-1)
+		case tea.MouseWheelDown:
+			m.move(1)
+		}
+		return nil
+	}
 	if k, ok := msg.(tea.KeyPressMsg); ok {
 		switch {
 		case key.Matches(k, m.keys.Close):
@@ -223,10 +232,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			it := m.filtered[m.cursor]
 			return func() tea.Msg { return ChosenMsg{Item: it} }
 		case key.Matches(k, m.keys.Up):
-			m.cursor = max(m.cursor-1, 0)
+			m.move(-1)
 			return nil
 		case key.Matches(k, m.keys.Down):
-			m.cursor = min(m.cursor+1, max(len(m.filtered)-1, 0))
+			m.move(1)
 			return nil
 		}
 	}
@@ -238,6 +247,11 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		m.filter()
 	}
 	return cmd
+}
+
+// move selects the item delta places away, within the list.
+func (m *Model) move(delta int) {
+	m.cursor = max(min(m.cursor+delta, len(m.filtered)-1), 0)
 }
 
 // Overlay draws the palette centred near the top of base. It does not
