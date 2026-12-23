@@ -99,6 +99,17 @@ func TestJSONClassErrors(t *testing.T) {
 	}
 }
 
+// A backquote cannot go inside a raw string: the tag is quoted instead.
+func TestJSONClassBackquoteKey(t *testing.T) {
+	res, err := runJSONClass(t, "{\"a`b\": 1}", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"json:\"a` + "`" + `b\""`; !strings.Contains(res.Text, want) {
+		t.Errorf("got %s, want the tag %s", res.Text, want)
+	}
+}
+
 // FuzzJSONClass: any JSON object gives Go that gofmt accepts.
 func FuzzJSONClass(f *testing.F) {
 	for _, s := range []string{`{"a":1}`, `[{"a":[{"b":null}]},{"c":true}]`, `{"1":{"":[]},"x y":"z"}`} {

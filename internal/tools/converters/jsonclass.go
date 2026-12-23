@@ -247,7 +247,11 @@ func (g *generator) golang(root *shape, name string, omitempty bool) string {
 			if omitempty && (f.optional || f.s.nullable) {
 				tag += ",omitempty"
 			}
-			fmt.Fprintf(&b, "\t%s %s `json:%s`\n", fn, goType(f.s, f.optional), strconv.Quote(tag))
+			lit := "`json:" + strconv.Quote(tag) + "`"
+			if strings.Contains(tag, "`") { // a raw string cannot hold it
+				lit = strconv.Quote("json:" + strconv.Quote(tag))
+			}
+			fmt.Fprintf(&b, "\t%s %s %s\n", fn, goType(f.s, f.optional), lit)
 		}
 		b.WriteString("}\n\n")
 	}

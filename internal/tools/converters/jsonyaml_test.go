@@ -127,6 +127,30 @@ func TestJSONYAMLDetect(t *testing.T) {
 	}
 }
 
+// Characters that JSON takes as they are but YAML folds or rejects.
+func TestJSONYAMLSpecialCharacters(t *testing.T) {
+	for _, r := range "\u007f\u0085\u009f\u2028\u2029\ufeff" {
+		in := `{"k` + string(r) + `": "a` + string(r) + `b"}`
+		y, err := runJY(t, in, nil)
+		if err != nil {
+			t.Errorf("%U to YAML: %v", r, err)
+			continue
+		}
+		back, err := runJY(t, y.Text, tool.Values{"mode": "to-json"})
+		if err != nil {
+			t.Errorf("%U to JSON: %v", r, err)
+			continue
+		}
+		var got, want map[string]string
+		if err := json.Unmarshal([]byte(in), &want); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(back.Text), &got); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%U: got %q, want %q (%v)", r, got, want, err)
+		}
+	}
+}
+
 // FuzzJSONYAMLRoundTrip: JSON → YAML → JSON keeps the value.
 func FuzzJSONYAMLRoundTrip(f *testing.F) {
 	for _, s := range []string{`{"a":[1,"2",true,null]}`, `"x: y"`, `[{"":""}]`, `{"n":1e10,"s":"\u00e9\n"}`, `"yes"`} {

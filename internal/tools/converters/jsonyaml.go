@@ -65,7 +65,7 @@ func jsonToYAML(in string, indent int) (tool.Result, error) {
 	// JSON is YAML: parse it into a Node (keeps order) and drop the flow
 	// style so it comes out in block style.
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(in), &node); err != nil {
+	if err := yaml.Unmarshal([]byte(escapeForYAML(in)), &node); err != nil {
 		return tool.Result{}, &tool.InputError{Input: "input", Msg: err.Error()}
 	}
 	clearStyle(&node)
@@ -79,6 +79,29 @@ func jsonToYAML(in string, indent int) (tool.Result, error) {
 	// is part of the value.
 	out := buf.String()
 	return tool.Result{Text: out, Lang: "yaml", Meta: sizeMeta(in, out)}, nil
+}
+
+// escapeForYAML escapes the characters that JSON allows as they are inside
+// a string but YAML does not: it reads U+0085, U+2028 and U+2029 as line
+// breaks (and folds them into a space) and rejects DEL, the C1 controls and
+// the BOM. in is valid JSON, so they can only be inside strings.
+func escapeForYAML(in string) string {
+	special := func(r rune) bool {
+		return r >= 0x7f && r <= 0x9f || r == 0x2028 || r == 0x2029 || r == 0xfeff
+	}
+	if !strings.ContainsFunc(in, special) {
+		return in
+	}
+	var b strings.Builder
+	for i, r := range in {
+		if special(r) {
+			fmt.Fprintf(&b, `\u%04x`, r)
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(in[i:])
+		b.WriteString(in[i : i+size]) // invalid bytes stay as they are
+	}
+	return b.String()
 }
 
 // clearStyle drops flow style and quotes; the encoder quotes again the
