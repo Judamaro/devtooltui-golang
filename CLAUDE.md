@@ -30,7 +30,7 @@ make man            # man pages in man/ (GoReleaser ships them)
   `cli.NewRoot`. `TestSiteUpToDate` fails when `docs/` is stale.
 - `internal/cli`: cobra. One subcommand per `Spec` (flags generated from the
   options, `sort_keys` → `--sort-keys`; `mode` also as the first argument),
-  plus `list`, `detect`, `version` and `completion`. Without arguments and on
+  plus `list`, `detect`, `plugin`, `update`, `version` and `completion`. Without arguments and on
   a TTY it opens the TUI. Tests: `testdata/script/*.txtar` (testscript) and
   exit-code tables in `cli_test.go`.
 - `internal/config`: optional `config.toml` (`--config`, `$DEVTOOLTUI_CONFIG`
@@ -55,6 +55,14 @@ make man            # man pages in man/ (GoReleaser ships them)
   finds `--config`). Tests turn the test binary into a fake plugin with
   `FAKE_PLUGIN`; `plugins.txtar` uses a shell plugin;
   `examples/devtooltui-rot13` is the reference plugin (stdlib only).
+- `internal/update`: `devtooltui update [--check]` (ADR 0006), the only
+  built-in code that uses the network. Reads the latest tag from the
+  `/releases/latest` redirect, detects how the binary was installed
+  (`method.go`) and only replaces Release binaries; managed ones get the
+  command to run. It depends on the asset names, `checksums.txt` and the
+  workflow path (cosign identity) of `.goreleaser.yaml` and `release.yml`:
+  renaming them breaks updates from versions already published. The CLI
+  takes it as `Deps.Updater` (nil in tests: no network).
 - `internal/detect`: 64 KB sample, 0.5 threshold and a tie below 0.1.
 - `internal/clipboard`: atotto + OSC 52 (over SSH or without wl-clipboard/xclip).
 - `internal/render`: colouring shared by the TUI and the CLI (Chroma, diff, regex).

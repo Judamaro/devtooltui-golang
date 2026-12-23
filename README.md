@@ -41,6 +41,13 @@ and open a new terminal:
 export PATH="$PATH:$(go env GOPATH)/bin"
 ```
 
+To update, run `devtooltui update` (or `devtooltui update --check` to only
+look for a new version). A binary downloaded from Releases is replaced by the
+latest one after checking its SHA-256 and, when `cosign` is in the `PATH`, the
+release signature; its man pages and completions are not touched. If Homebrew,
+Scoop, a system package or `go install` put it there, nothing is changed and
+the command to run is shown. devtooltui never looks for updates on its own.
+
 Binaries for Linux, macOS and Windows (amd64 and arm64), plus `.deb`, `.rpm`
 and `.apk` packages, are available on
 [Releases](https://github.com/Judamaro/devtooltui-golang/releases).

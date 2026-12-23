@@ -54,6 +54,8 @@ type Deps struct {
 	// PluginsOff when the config turned them off.
 	Plugins    []plugin.Info
 	PluginsOff bool
+	// Updater runs "devtooltui update"; nil: not available (tests, gendocs).
+	Updater Updater
 	// UserConfigDir locates the default config.toml; nil means no default
 	// file (tests), only --config or $DEVTOOLTUI_CONFIG.
 	UserConfigDir   func() (string, error)
@@ -196,7 +198,7 @@ func newRoot(d Deps) *cobra.Command {
 	root.AddGroup(&cobra.Group{ID: "tools", Title: "Tools:"}, &cobra.Group{ID: "general", Title: "General:"})
 	root.SetHelpCommandGroupID("general")
 	root.SetCompletionCommandGroupID("general")
-	root.AddCommand(newVersion(d), newList(d, &g), newDetect(d, &g), newPlugin(d, &g))
+	root.AddCommand(newVersion(d), newList(d, &g), newDetect(d, &g), newPlugin(d, &g), newUpdate(d, &g))
 	for _, t := range d.Registry.All() {
 		root.AddCommand(newToolCmd(t, d, &g))
 	}
