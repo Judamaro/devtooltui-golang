@@ -20,6 +20,7 @@ import (
 	"github.com/Judamaro/devtooltui-golang/internal/tools"
 	"github.com/Judamaro/devtooltui-golang/internal/tui"
 	"github.com/Judamaro/devtooltui-golang/internal/tui/workspace"
+	"github.com/Judamaro/devtooltui-golang/internal/update"
 )
 
 // Injected with -ldflags at build time (make build, GoReleaser); without
@@ -31,11 +32,13 @@ var (
 
 func main() {
 	bi, _ := debug.ReadBuildInfo()
+	injected := version != "dev"
+	module := bi != nil && bi.Main.Sum != "" // go install …@version, not a checkout
 	version, commit = buildVersion(version, commit, bi)
-	os.Exit(run(os.Args[1:]))
+	os.Exit(run(os.Args[1:], update.New(version, injected, module)))
 }
 
-func run(args []string) int {
+func run(args []string, updater cli.Updater) int {
 	pathList := os.Getenv("PATH")
 	pluginsOff := false
 	if cfg, _, err := config.Path(cli.ConfigFlag(args), os.Getenv, os.UserConfigDir); err == nil && !config.PluginsEnabled(cfg) {
@@ -68,6 +71,7 @@ func run(args []string) int {
 		Clipboard:     clip,
 		Plugins:       plugins,
 		PluginsOff:    pluginsOff,
+		Updater:       updater,
 		UserConfigDir: os.UserConfigDir,
 		Version:       version,
 		Commit:        commit,
