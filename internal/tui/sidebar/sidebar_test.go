@@ -80,12 +80,12 @@ func TestFilter(t *testing.T) {
 		view      []string // lines that must be visible
 		hidden    []string // texts that must not be visible
 	}{
-		{"navigates", []string{"down", "down"}, "url", false, []string{"▾ Formatters"}, nil},
-		{"filters and hides categories", []string{"/", "b64"}, "base64", true, []string{"/ b64", "▾ Encoders", "▸ Base64"}, []string{"Formatters", "URL"}},
+		{"navigates", []string{"down", "down"}, "url", false, []string{"Formatters"}, nil},
+		{"filters and hides categories", []string{"/", "b64"}, "base64", true, []string{"/ b64", "Encoders", "▸ Base64"}, []string{"Formatters", "URL"}},
 		{"keywords", []string{"/", "pretty"}, "json-format", true, []string{"▸ JSON"}, []string{"Base64"}},
 		{"j and k are text while filtering", []string{"/", "json"}, "json-format", true, []string{"/ json"}, nil},
 		{"enter keeps the filter", []string{"/", "u", "enter"}, "url", false, []string{"/ u"}, []string{"▏"}},
-		{"esc clears it", []string{"/", "b64", "esc"}, "base64", false, []string{"▾ Formatters"}, []string{"/ "}},
+		{"esc clears it", []string{"/", "b64", "esc"}, "base64", false, []string{"Formatters"}, []string{"/ "}},
 		{"backspace", []string{"/", "zz", "backspace", "backspace"}, "json-format", true, []string{"▸ JSON", "Base64"}, nil},
 		{"no results", []string{"/", "zzz"}, "json-format", true, []string{"(no results)"}, nil},
 		{"navigates within the filter", []string{"/", "s", "down"}, "base64", true, []string{"▸ Base64"}, []string{"URL"}},
@@ -158,7 +158,7 @@ func TestScrollMarkers(t *testing.T) {
 }
 
 func TestAt(t *testing.T) {
-	m := newSidebar(t) // ▾ Formatters / ▸ JSON / ▾ Encoders / Base64 / URL
+	m := newSidebar(t) // Formatters / ▸ JSON / Encoders / Base64 / URL
 	tests := []struct {
 		row  int
 		id   string

@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -107,6 +109,94 @@ func TestClickPlacesCursor(t *testing.T) {
 	press(a, "Y")
 	if got := a.workspace().ActiveValue(); got != "abc\ndefXgh\nijY" {
 		t.Errorf("a click past the text: %q", got)
+	}
+}
+
+// The line numbers grow with the text: they must not push it to the right,
+// cut it or move the click away from the character under the pointer.
+func TestLineNumbersKeepTheTextAligned(t *testing.T) {
+	a := newApp(t, 100, 40)
+	press(a, "tab", "tab")
+	full := strings.Repeat("w", 80) + "END"
+	send(a, tea.PasteMsg{Content: strings.Repeat("abcdef\n", 11) + full})
+	var cols []int
+	for _, l := range strings.Split(ansi.Strip(a.View().Content), "\n") {
+		if i := strings.Index(l, "abcdef"); i >= 0 {
+			cols = append(cols, ansi.StringWidth(l[:i]))
+		}
+	}
+	if len(cols) < 10 || slices.Min(cols) != slices.Max(cols) {
+		t.Errorf("the lines start at columns %v", cols)
+	}
+	if !strings.Contains(plainView(a), "END") {
+		t.Errorf("the long line lost its end:\n%s", plainView(a))
+	}
+	x, y := find(t, a, "11 abcdef")
+	click(a, x+len("11 abc"), y) // on the "d"
+	press(a, "X")
+	if got := strings.Split(a.workspace().ActiveValue(), "\n")[10]; got != "abcXdef" {
+		t.Errorf("line 11 = %q after typing on the clicked character", got)
+	}
+}
+
+func TestMouseOnLongInputs(t *testing.T) {
+	a := newApp(t, 100, 30)
+	press(a, "tab", "tab")
+	var lines []string
+	for i := range 40 {
+		lines = append(lines, fmt.Sprintf("row-%02d", i+1))
+	}
+	lines[37] += strings.Repeat(" wrapped", 12)               // two visual rows
+	send(a, tea.PasteMsg{Content: strings.Join(lines, "\n")}) // the end is in view
+	_, first := find(t, a, "Input")
+	top := func() string { return strings.Split(plainView(a), "\n")[first+1] }
+
+	before := top()
+	x, y := find(t, a, "row-36")
+	click(a, x, y)
+	if top() != before {
+		t.Errorf("a click scrolled the input from %q to %q", before, top())
+	}
+	press(a, "X")
+	if got := strings.Split(a.workspace().ActiveValue(), "\n")[35]; got != "Xrow-36" {
+		t.Errorf("line 36 = %q after typing on the clicked character", got)
+	}
+
+	press(a, "tab") // the wheel also works without the focus
+	for range 15 {
+		send(a, tea.MouseWheelMsg{X: 60, Y: first + 2, Button: tea.MouseWheelUp})
+	}
+	if !strings.Contains(top(), "row-01") {
+		t.Errorf("the wheel stopped at %q", top())
+	}
+	if a.focus != focusOutput || a.workspace().CapturesText() {
+		t.Error("the wheel moved the focus")
+	}
+}
+
+func TestWheelOnOverlays(t *testing.T) {
+	down := tea.MouseWheelMsg{X: 1, Y: 1, Button: tea.MouseWheelDown}
+	up := tea.MouseWheelMsg{X: 1, Y: 1, Button: tea.MouseWheelUp}
+
+	a := newAppWith(t, 100, 30, tools.All()...)
+	send(a, keyCtrl('p'))
+	first := plainView(a)
+	send(a, down)
+	if plainView(a) == first {
+		t.Error("the wheel did not move the palette's selection")
+	}
+	send(a, up)
+	send(a, up) // stops at the first item
+	if plainView(a) != first {
+		t.Error("the wheel did not come back to the first item")
+	}
+
+	a = newApp(t, 80, 14)
+	press(a, "tab", "?") // from the output: ? is text in the input
+	first = plainView(a)
+	send(a, down)
+	if !isOpen[*helpOverlay](a) || plainView(a) == first {
+		t.Errorf("the wheel did not scroll the help:\n%s", plainView(a))
 	}
 }
 

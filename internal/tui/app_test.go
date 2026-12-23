@@ -21,6 +21,7 @@ import (
 	"github.com/Judamaro/devtooltui-golang/internal/tools/converters"
 	"github.com/Judamaro/devtooltui-golang/internal/tools/encoders"
 	"github.com/Judamaro/devtooltui-golang/internal/tools/formatters"
+	"github.com/Judamaro/devtooltui-golang/internal/tools/generators"
 	"github.com/Judamaro/devtooltui-golang/internal/tools/testers"
 	"github.com/Judamaro/devtooltui-golang/internal/tools/text"
 	"github.com/Judamaro/devtooltui-golang/internal/tui/palette"
@@ -512,6 +513,14 @@ func TestThemes(t *testing.T) {
 		t.Fatal("auto did not switch to light on a white background")
 	}
 	light := noStatus(auto)
+	// bubbles' default greys (256 colours) are hard to read on white.
+	send(auto, keyCtrl('p'))
+	for _, grey := range []string{"38;5;240", "38;5;245", "38;5;249", "\x1b[37m"} {
+		if strings.Contains(light+auto.View().Content, grey) {
+			t.Errorf("the light theme draws text with %q", grey)
+		}
+	}
+	send(auto, tea.KeyPressMsg{Code: tea.KeyEscape})
 	if light == before {
 		t.Error("the view did not change with the light theme")
 	}
@@ -576,4 +585,56 @@ func paletteOf(t *testing.T, a *App) *palette.Model {
 		t.Fatal("the palette is not open")
 	}
 	return p
+}
+
+// A paste is never dropped: from any panel it reaches a text field.
+func TestPasteFromAnyPanel(t *testing.T) {
+	for name, keys := range map[string][]string{
+		"sidebar": nil, "options": {"tab"}, "input": {"tab", "tab"}, "output": {"tab", "tab", "tab"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newApp(t, 100, 30)
+			if !strings.Contains(plainView(a), "ready · paste text or ctrl+d") {
+				t.Error("an empty tool does not say it is ready")
+			}
+			press(a, keys...)
+			send(a, tea.PasteMsg{Content: "hola"})
+			if a.focus != focusInput || a.workspace().Output() != "aG9sYQ==" {
+				t.Errorf("focus = %d, output = %q", a.focus, a.workspace().Output())
+			}
+			if strings.Contains(plainView(a), "ready") {
+				t.Error("still ready with an input")
+			}
+		})
+	}
+}
+
+// Tools that give a result without an input show it, not "ready".
+func TestReadyOnlyWithoutResult(t *testing.T) {
+	tests := []struct {
+		tool tool.Tool
+		want bool
+	}{{formatters.JSONFormat{}, true}, {text.Diff{}, true}, {generators.Hash{}, false}, {generators.Password{}, false}}
+	for _, tt := range tests {
+		a := newAppWith(t, 100, 30, tt.tool)
+		if got := strings.Contains(plainView(a), "ready · "); got != tt.want {
+			t.Errorf("%s: ready = %v, want %v", tt.tool.Spec().ID, got, tt.want)
+		}
+	}
+}
+
+func TestPasteIntoTextFields(t *testing.T) {
+	a := newAppWith(t, 100, 30, tools.All()...)
+	press(a, "/")
+	send(a, tea.PasteMsg{Content: "base64\n"})
+	if a.active != "base64" || a.focus != focusSidebar {
+		t.Errorf("filter: active = %q, focus = %d", a.active, a.focus)
+	}
+
+	a = newAppWith(t, 100, 30, testers.Regex{})
+	press(a, "tab")
+	send(a, tea.PasteMsg{Content: "a+"})
+	if got := a.workspace().Values().String("pattern"); got != "a+" || a.focus != focusOptions {
+		t.Errorf("text option: pattern = %q, focus = %d", got, a.focus)
+	}
 }

@@ -25,7 +25,7 @@ func TestExcerpt(t *testing.T) {
 		{"long line is windowed", long, 1, 41, 26, "1 │ …aaaaaaaaaaXbbbbbbbbb…", "  │ " + strings.Repeat(" ", 11) + "^ bad"},
 		{"long line, culprit at the end", long, 1, 82, 26, "1 │ …bbbbbbbbbbbbbbbbbbbb", "  │ " + strings.Repeat(" ", 17) + "bad ^"},
 		{"long line, culprit at the start", long, 1, 1, 26, "1 │ aaaaaaaaaaaaaaaaaaaa…", "  │ ^ bad"},
-		{"caret message is clipped", "x", 1, 1, 8, "1 │ x", "  │ ^ ba"},
+		{"caret message is clipped", "x", 1, 1, 8, "1 │ x", "  │ ^ b…"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

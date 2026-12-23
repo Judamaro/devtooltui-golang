@@ -1,7 +1,7 @@
-┌Tools───────────────────┐┌Base64 · Encode and decode standard or URL-safe Base64──────────────────┐
-│▾ Encoders              ││Mode: ◀ decode ▶   Alphabet: ◀ standard ▶   Padding: [x]                │
-│  ▸ Base64              ││Output: ◀ auto ▶                                                        │
-│                        │└────────────────────────────────────────────────────────────────────────┘
+┌Tools───────────────────┐┏Base64 · Encode and decode standard or URL-safe Base64━━━━━━━━━━━━━━━━━━┓
+│Encoders                │┃Mode: ◀ decode ▶   Alphabet: ◀ standard ▶   Padding: [x]                ┃
+│  ▸ Base64              │┃Output: ◀ auto ▶                                                        ┃
+│                        │┗encode · decode━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 │                        │┌Input───────────────────────────────────────────────────────────────────┐
 │                        ││ 1 Type or paste here…                                                  │
 │                        ││                                                                        │
@@ -27,4 +27,4 @@
 │                        ││                                                                        │
 │                        ││                                                                        │
 └────────────────────────┘└────────────────────────────────────────────────────────────────────────┘
-✓ 0 µs · Input: 0 B · Output: 0 B
+ready · paste text or ctrl+d to detect the clipboard  tab focus • ↑/↓ option • ←/→ change • ? help

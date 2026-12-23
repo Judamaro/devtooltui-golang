@@ -184,7 +184,7 @@ since v1.4, `json-string` (registered in that order in
   implement `overlay` (`overlay.go`) in the `App.overlays` stack, whose
   top gets keys, clicks and leftover messages.
 - Every section is a `frame.Box` (square border, title in the top edge,
-  accent border when focused): Tools (the sidebar, 26 columns), the tool
+  heavy accent border when focused): Tools (the sidebar, 26 columns), the tool
   (`Name · Description` with the options), each input and Output. Sizes
   passed to the sidebar, textareas and viewports are the box interiors
   (2 columns and 2 rows less); `workspace.resize` keeps the box heights in
@@ -195,10 +195,16 @@ since v1.4, `json-string` (registered in that order in
   reuse the drawing code so a click lands on what is on screen:
   `sidebar.rows()`/`At`, `options.layout`/`Click`, `workspace.Click`/`Wheel`
   (box heights from `resize`), `field.clickAt` (walks the textarea cursor:
-  it has no mouse support) and the geometry the palette and the prompt keep
-  from their last `Overlay`. Tests click on text found in the rendered view.
+  it has no mouse support; `field.fit` sizes the line numbers, which the
+  textarea alone would fix at one digit) and the geometry the palette and the prompt keep
+  from their last `Overlay`. An open overlay gets the wheel in its `Update`.
+  Tests click on text found in the rendered view.
 - Tab focus: sidebar → options → input → output (panels that do not apply
   are skipped).
+- The palette and the sidebar filter match with `internal/tui/match` (exact
+  name, exact keyword, prefix, then fuzzy within one word).
+- The focused option's choices, range and `Option.Help` show in the bottom
+  edge of its box (`options.Hint`, `frame.BoxFooter`).
 - Options: ↑/↓ changes option, ←/→ changes value, space flips a Toggle.
   Number and String are `textinput`; an out-of-range Number is flagged and
   not applied.
@@ -219,6 +225,20 @@ since v1.4, `json-string` (registered in that order in
 - In tests, `testutil.RunCmds` runs the `tea.Cmd`s and delivers the messages
   (dropping those that take over 30 ms, like the cursor blink). Test Apps use
   `Options{Debounce: 0}`.
+- `Workspace.Outdated` (error, pending or running) blocks copy, save and
+  output → input: `App.outdated` gives the reason to flash. The save prompt
+  stays open until `savedMsg`; an existing file needs a second Enter
+  (`PromptDoneMsg.Confirmed`). `ctrl+z` swaps back what the last clear or
+  replace overwrote (one step per tool).
+- `App.paste` routes a terminal paste to the focused text field or, from any
+  other panel, to the first input. Choosing a tool in the palette focuses its
+  input. While `Workspace.Waiting` (no input and no result), the statusbar shows `Status.Ready` instead
+  of a green result.
+- Statusbar hints: `App.hints` lists them for the focused panel, most useful
+  first, in shorter and shorter versions; `statusbar.View` draws the longest
+  that fits beside the whole status. The `?` help flows
+  `KeyMap.helpGroups()` in columns and scrolls when it does not fit: a new
+  global action must be in a group too.
 - `F5` runs (`Live: false` tools and large input mode).
 - Overlays (`Ctrl+P` palette, `Ctrl+S` prompt, `?` help) live in
   `internal/tui/palette` and are drawn with `palette.Place` (lipgloss

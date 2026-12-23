@@ -43,11 +43,14 @@ func (a *App) click(x, y int) tea.Cmd {
 	return tea.Batch(cmd, a.setFocus(appFocus(f)))
 }
 
-// wheel scrolls the box under the pointer, focused or not. On Tools it
-// moves the selection, as ↑/↓ do: the list follows its cursor.
+// wheel scrolls the top overlay or, without any, the box under the pointer,
+// focused or not. On Tools it moves the selection, as ↑/↓ do: the list follows its cursor.
 func (a *App) wheel(msg tea.MouseWheelMsg) tea.Cmd {
+	if o := a.topOverlay(); o != nil {
+		return o.Update(msg)
+	}
 	m := msg.Mouse()
-	if len(a.overlays) > 0 || m.Y >= a.height-1 {
+	if m.Y >= a.height-1 {
 		return nil
 	}
 	x0 := 0

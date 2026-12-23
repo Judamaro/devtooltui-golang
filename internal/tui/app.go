@@ -28,6 +28,7 @@ const (
 	sidebarWidth    = 26  // the Tools box, border included
 	sidebarMinWidth = 90  // below this, the sidebar collapses
 	splitMinWidth   = 120 // from here on, two inputs sit side by side
+	readyMinWidth   = 64  // below this, "ready" leaves its room to the help hint
 )
 
 type focus int
@@ -88,6 +89,7 @@ type App struct {
 	pendingText string    // text to load when choosing in the detection picker
 	export      []byte    // binary export offered by the save prompt (Exporter)
 	exportExt   string    // its extension; other paths save the text output
+	saving      bool      // a save is being written; further Enters wait
 
 	width, height int
 	wide          bool // width ≥ sidebarMinWidth on the last resize
@@ -180,6 +182,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, rewrap
 
+	case tea.PasteMsg:
+		if a.topOverlay() == nil {
+			return a, a.paste(msg)
+		}
+
 	case tea.MouseClickMsg:
 		if msg.Mouse().Button == tea.MouseLeft {
 			return a, a.click(msg.Mouse().X, msg.Mouse().Y)
@@ -203,10 +210,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 
 	case palette.PromptDoneMsg:
-		a.popOverlay()
-		if msg.ID == "save" {
-			return a, a.saveOutput(msg.Value)
+		if msg.ID == "save" { // it stays open until the file is written
+			return a, a.saveOutput(msg.Value, msg.Confirmed)
 		}
+		a.popOverlay()
 		return a, nil
 
 	case editorFileMsg:
@@ -242,6 +249,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case workspace.ReadOnlyMsg:
+		return a, a.readOnlyNotice()
+
 	case workspace.DebounceMsg:
 		if ws, ok := a.spaces[msg.ToolID]; ok {
 			return a, ws.HandleDebounce(msg)
@@ -260,7 +270,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, o.Update(msg)
 		}
 		switch {
-		case key.Matches(msg, a.keys.Help) && !a.capturesText():
+		case key.Matches(msg, a.keys.Help) && (msg.Text == "" || !a.capturesText()):
 			return a, a.openHelp()
 		case key.Matches(msg, a.keys.UseOutput):
 			return a, a.useOutput()
@@ -290,10 +300,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return a, nil
 		case key.Matches(msg, a.keys.ClearInput):
-			if ws := a.workspace(); ws != nil {
-				return a, ws.ClearInput()
-			}
-			return a, nil
+			return a, a.clearInput()
+		case key.Matches(msg, a.keys.UndoInput):
+			return a, a.undoInput()
 		case key.Matches(msg, a.keys.ToggleSidebar):
 			return a, a.toggleSidebar()
 		}
@@ -341,9 +350,45 @@ func (a *App) render() string {
 		st = ws.Status()
 	}
 	if a.flash != "" {
-		st.Note = a.flash
+		st.Flash = a.flash
 	}
-	return body + "\n" + statusbar.View(st, a.help.View(a.keys), a.width, a.theme.Status)
+	if ws := a.workspace(); ws != nil && ws.Waiting() {
+		st.Ready = "ready · paste text"
+		if a.keys.DetectClip.Enabled() && a.width >= readyMinWidth {
+			st.Ready += " or " + a.keys.DetectClip.Help().Key + " to detect the clipboard"
+		}
+	}
+	return body + "\n" + statusbar.View(st, a.hints(), a.width, a.theme.Status)
+}
+
+// hints are the shortcuts that matter for the focused panel, most useful
+// first, in shorter and shorter versions for the statusbar. The help key is
+// in all of them.
+func (a *App) hints() []string {
+	k := a.keys
+	pair := func(x, y key.Binding, desc string) key.Binding {
+		return key.NewBinding(key.WithKeys(x.Keys()...), key.WithHelp(x.Help().Key+"/"+y.Help().Key, desc))
+	}
+	var keys []key.Binding
+	switch {
+	case a.focus == focusSidebar && a.sidebar.Filtering():
+		keys = []key.Binding{k.Sidebar.EndFilter, k.Sidebar.ClearFilter}
+	case a.focus == focusSidebar:
+		keys = []key.Binding{k.NextFocus, k.OpenPalette, k.Sidebar.Filter, k.CopyOutput}
+	case a.focus == focusOptions:
+		keys = []key.Binding{k.NextFocus, pair(k.Options.Prev, k.Options.Next, "option"),
+			pair(k.Options.Decrease, k.Options.Increase, "change"), k.OpenPalette}
+	case a.focus == focusOutput:
+		keys = []key.Binding{k.NextFocus, k.CopyOutput, k.SaveOutput, k.OpenPalette}
+	default:
+		keys = []key.Binding{k.NextFocus, k.OpenPalette, k.CopyOutput}
+	}
+	helpKey := k.helpHint(a.capturesText())
+	var out []string
+	for n := len(keys); n >= 0; n-- {
+		out = append(out, a.help.ShortHelpView(append(slices.Clone(keys[:n]), helpKey)))
+	}
+	return out
 }
 
 func (a *App) workspace() *workspace.Model { return a.spaces[a.active] }
@@ -354,6 +399,26 @@ func (a *App) capturesText() bool {
 	}
 	ws := a.workspace()
 	return ws != nil && ws.CapturesText()
+}
+
+// paste sends a terminal paste to the text field with the focus or, from
+// any other panel, to the tool's first input, which takes the focus.
+func (a *App) paste(msg tea.PasteMsg) tea.Cmd {
+	if a.focus == focusSidebar && a.sidebar.Filtering() {
+		return a.sidebar.Update(msg)
+	}
+	ws := a.workspace()
+	if ws == nil {
+		return nil
+	}
+	if a.capturesText() {
+		return ws.Update(msg)
+	}
+	if !ws.HasInput() {
+		return flash("this tool has no input")
+	}
+	ws.FocusEdge(true)
+	return tea.Batch(a.setFocus(focusInput), ws.Update(msg))
 }
 
 func (a *App) activate(id string) tea.Cmd {
@@ -395,7 +460,6 @@ func (a *App) layout() {
 		a.sidebar.SetSize(sidebarWidth-2, max(h-2, 1)) // inside the Tools box
 		w -= sidebarWidth
 	}
-	a.help.SetWidth(a.width)
 	if ws := a.workspace(); ws != nil {
 		ws.SetSplit(a.width >= splitMinWidth)
 		ws.SetSize(max(w, 1), h)

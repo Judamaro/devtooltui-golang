@@ -8,13 +8,14 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Judamaro/devtooltui-golang/internal/tool"
 )
 
 // Styles are defined by tui/theme.go.
 type Styles struct {
-	OK, Error, Warning, Running, Help lipgloss.Style
+	OK, Error, Warning, Running, Ready, Help lipgloss.Style
 }
 
 // Status is what the bar shows about the active tool.
@@ -22,35 +23,47 @@ type Status struct {
 	Running    bool
 	Stale      bool // the input changed and F5 must be pressed
 	Err        error
+	Ready      string // no input yet: what to do, instead of the result
 	Elapsed    time.Duration
 	Meta       []tool.KV
 	LargeBytes int // > 0: the input is in read-only mode
 	LargeLines int
 	Note       string // secondary notice (e.g. output without colour)
+	Flash      string // answer to the last action; it goes first
 }
 
-// View returns a row exactly width columns wide.
-func View(st Status, help string, width int, s Styles) string {
+// View returns a row exactly width columns wide. hints are versions of the
+// contextual help from the longest to the shortest: the first one that fits
+// next to the whole status is drawn, or none.
+func View(st Status, hints []string, width int, s Styles) string {
 	left := Text(st, s)
-	right := s.Help.Render(help)
-	rw := lipgloss.Width(right)
-	if rw+1 > width/2 { // the help must not eat the status
-		right, rw = "", 0
+	// Measured with the longest run time, so hints do not come and go with it.
+	widest := st
+	widest.Elapsed = 999 * time.Millisecond
+	room := width - max(lipgloss.Width(left), lipgloss.Width(Text(widest, s))) - minGap
+	right, rw := "", 0
+	for _, h := range hints {
+		if w := lipgloss.Width(h); w <= room {
+			right, rw = s.Help.Render(h), w
+			break
+		}
 	}
-	avail := width - rw
-	if rw > 0 {
-		avail-- // minimum gap
-	}
-	left = lipgloss.NewStyle().MaxWidth(avail).Render(left)
+	left = ansi.Truncate(left, width-rw, "…")
 	gap := max(width-lipgloss.Width(left)-rw, 0)
 	return left + strings.Repeat(" ", gap) + right
 }
 
+// minGap separates the status from the hints.
+const minGap = 2
+
 // Text is the status part, without the help.
 func Text(st Status, s Styles) string {
 	var parts []string
+	if st.Flash != "" {
+		parts = append(parts, s.Warning.Render(st.Flash))
+	}
 	if st.LargeBytes > 0 {
-		parts = append(parts, s.Warning.Render(fmt.Sprintf("⚠ %s · %d lines · read-only (f5 run, ctrl+l clear)",
+		parts = append(parts, s.Warning.Render(fmt.Sprintf("⚠ %s · %d lines · read-only (f5 run, ctrl+e edit)",
 			HumanBytes(st.LargeBytes), st.LargeLines)))
 	}
 	switch {
@@ -60,6 +73,8 @@ func Text(st Status, s Styles) string {
 		parts = append(parts, s.Error.Render("✗ "+st.Err.Error()))
 	case st.Stale:
 		parts = append(parts, s.Warning.Render("● press f5 to run"))
+	case st.Ready != "":
+		parts = append(parts, s.Ready.Render(st.Ready))
 	default:
 		ok := []string{"✓ " + FormatDuration(st.Elapsed)}
 		for _, kv := range st.Meta {

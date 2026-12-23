@@ -14,7 +14,57 @@ import (
 
 	"github.com/Judamaro/devtooltui-golang/internal/tui/palette"
 	"github.com/Judamaro/devtooltui-golang/internal/tui/statusbar"
+	"github.com/Judamaro/devtooltui-golang/internal/tui/workspace"
 )
+
+// outdated says why ws's output must not be copied, saved or reused: it
+// belongs to an earlier input. It is empty when the output is current.
+func (a *App) outdated(ws *workspace.Model) string {
+	switch {
+	case ws.Status().Stale:
+		return "the output is out of date, press " + a.keys.Run.Help().Key + " first"
+	case ws.Err() != nil && !ws.Running():
+		return "the output is out of date, fix the error first"
+	case ws.Outdated():
+		return "still running, try again"
+	}
+	return ""
+}
+
+// undoHint reminds the undo key after an action that overwrote the input.
+func (a *App) undoHint(ws *workspace.Model) string {
+	if !ws.CanUndo() || !a.keys.UndoInput.Enabled() {
+		return ""
+	}
+	return " · " + a.keys.UndoInput.Help().Key + " undo"
+}
+
+func (a *App) clearInput() tea.Cmd {
+	ws := a.workspace()
+	if ws == nil || !ws.HasInput() {
+		return flash("this tool has no input")
+	}
+	cmd := ws.ClearInput()
+	return tea.Batch(cmd, flash("input cleared"+a.undoHint(ws)))
+}
+
+// undoInput brings back what a clear or a replace overwrote (Ctrl+Z).
+func (a *App) undoInput() tea.Cmd {
+	ws := a.workspace()
+	if ws == nil || !ws.CanUndo() {
+		return flash("nothing to undo")
+	}
+	return tea.Batch(ws.UndoInput(), flash("previous input restored"))
+}
+
+// readOnlyNotice answers typing in a large input.
+func (a *App) readOnlyNotice() tea.Cmd {
+	msg := "large input is read-only"
+	if a.keys.EditInput.Enabled() {
+		msg += ": " + a.keys.EditInput.Help().Key + " edits it in $EDITOR"
+	}
+	return flash(msg)
+}
 
 // useOutput copies the output into the input to chain tools
 // (Ctrl+R).
@@ -26,7 +76,11 @@ func (a *App) useOutput() tea.Cmd {
 	if !ws.HasInput() {
 		return flash("this tool has no input")
 	}
-	return tea.Batch(ws.SetInput(ws.Output()), flash("output used as input"))
+	if why := a.outdated(ws); why != "" {
+		return flash("not used: " + why)
+	}
+	cmd := ws.SetInput(ws.Output())
+	return tea.Batch(cmd, flash("output used as input"+a.undoHint(ws)))
 }
 
 // Messages of the effects below: Update never touches the disk or runs
@@ -59,6 +113,7 @@ type (
 		path     string // absolute when known
 		size     int
 		replaced bool
+		exists   bool // not written: the user must confirm first
 		err      error
 	}
 )
@@ -161,6 +216,9 @@ func (a *App) askSave() tea.Cmd {
 	if ws == nil || ws.Output() == "" {
 		return flash("no output to save")
 	}
+	if why := a.outdated(ws); why != "" {
+		return flash("not saved: " + why)
+	}
 	a.export, a.exportExt = nil, ""
 	if cmd := ws.ExportCmd(func(id string, data []byte, ext string, err error) tea.Msg {
 		return exportedMsg{toolID: id, data: data, ext: ext, err: err}
@@ -175,6 +233,9 @@ func (a *App) askSave() tea.Cmd {
 func (a *App) handleExported(msg exportedMsg) tea.Cmd {
 	if msg.toolID != a.active {
 		return nil // the user moved on to another tool
+	}
+	if why := a.outdated(a.workspace()); why != "" { // edited meanwhile
+		return flash("not saved: " + why)
 	}
 	if msg.err == nil {
 		a.export, a.exportExt = msg.data, msg.ext
@@ -193,12 +254,17 @@ func (a *App) openSavePrompt(ext string) tea.Cmd {
 }
 
 // saveOutput writes the export, when the path has its extension, or the
-// text output; the write happens in a Cmd that answers savedMsg.
-func (a *App) saveOutput(path string) tea.Cmd {
+// text output; the write happens in a Cmd that answers savedMsg. An
+// existing file is only replaced when replace is set (a second Enter).
+func (a *App) saveOutput(path string, replace bool) tea.Cmd {
+	if a.saving {
+		return nil
+	}
 	ws := a.workspace()
 	path = strings.TrimSpace(path)
 	if ws == nil || path == "" {
-		return flash("not saved: missing path")
+		a.saveNotice("type a path", false)
+		return nil
 	}
 	data := []byte(ws.Output())
 	if a.export != nil && strings.EqualFold(filepath.Ext(path), a.exportExt) {
@@ -206,19 +272,38 @@ func (a *App) saveOutput(path string) tea.Cmd {
 	} else if !bytes.HasSuffix(data, []byte("\n")) {
 		data = append(data, '\n')
 	}
-	a.export, a.exportExt = nil, ""
-	return func() tea.Msg { return writeFile(path, data) }
+	a.saving = true
+	return func() tea.Msg { return writeFile(path, data, replace) }
 }
 
-func writeFile(path string, data []byte) savedMsg {
+// writeFile creates path, or replaces it when replace is set. Without it an
+// existing file is left alone (O_EXCL, so not even a race overwrites it).
+func writeFile(path string, data []byte, replace bool) savedMsg {
 	msg := savedMsg{path: path, size: len(data)}
-	if _, err := os.Stat(path); err == nil {
-		msg.replaced = true
-	} else if !errors.Is(err, os.ErrNotExist) {
+	info, err := os.Stat(path)
+	if err == nil && info.IsDir() {
+		msg.err = fmt.Errorf("%s is a directory", path)
+		return msg
+	}
+	msg.replaced = err == nil
+	flags := os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	if replace {
+		flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	}
+	f, err := os.OpenFile(path, flags, 0o600) //nolint:gosec // the user chooses the path
+	if errors.Is(err, os.ErrExist) {
+		msg.exists = true
+		return msg
+	}
+	if err != nil {
 		msg.err = err
 		return msg
 	}
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		msg.err = err
 		return msg
 	}
@@ -228,10 +313,35 @@ func writeFile(path string, data []byte) savedMsg {
 	return msg
 }
 
+// saveNotice shows text in the save prompt, if it is still open.
+func (a *App) saveNotice(text string, confirm bool) bool {
+	p, ok := topAs[*palette.Prompt](a)
+	if ok {
+		p.SetNotice(text, confirm)
+	}
+	return ok
+}
+
+// handleSaved closes the prompt once the file is written. Otherwise the
+// prompt stays, with the path, to confirm the replacement or fix it.
 func (a *App) handleSaved(msg savedMsg) tea.Cmd {
+	a.saving = false
+	if msg.exists {
+		if a.saveNotice("the file exists: enter again to replace it", true) {
+			return nil
+		}
+		return flash("not saved: " + msg.path + " already exists")
+	}
 	if msg.err != nil {
+		if a.saveNotice("not saved: "+msg.err.Error(), false) {
+			return nil
+		}
 		return flash("not saved: " + msg.err.Error())
 	}
+	if _, ok := topAs[*palette.Prompt](a); ok {
+		a.popOverlay()
+	}
+	a.export, a.exportExt = nil, ""
 	verb := "saved"
 	if msg.replaced {
 		verb = "replaced"

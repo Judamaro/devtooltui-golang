@@ -4,6 +4,7 @@
 package options
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -145,7 +146,7 @@ func (m *Model) update(msg tea.Msg) (changed bool, cmd tea.Cmd) {
 	}
 	it := &m.items[m.cursor]
 	k, isKey := msg.(tea.KeyPressMsg)
-	if !isKey {
+	if _, paste := msg.(tea.PasteMsg); !isKey && !paste { // a paste edits the value, as keys do
 		if it.input != nil {
 			*it.input, cmd = it.input.Update(msg)
 		}
@@ -225,6 +226,35 @@ func (m Model) text(o tool.Option) string {
 	default:
 		return m.values.String(o.Key)
 	}
+}
+
+// Hint explains the focused option: the choices of a Select with the current
+// one marked, the range of a Number, and the option's Help. It is empty when
+// the panel has no focus.
+func (m Model) Hint() string {
+	if !m.focused || len(m.items) == 0 {
+		return ""
+	}
+	o := m.items[m.cursor].opt
+	var parts []string
+	switch o.Kind {
+	case tool.Select:
+		choices := make([]string, len(o.Choices))
+		for i, c := range o.Choices {
+			st := m.styles.Label
+			if c == m.values.String(o.Key) {
+				st = m.styles.Focused
+			}
+			choices[i] = st.Render(c)
+		}
+		parts = append(parts, strings.Join(choices, m.styles.Label.Render(" · ")))
+	case tool.Number:
+		parts = append(parts, m.styles.Label.Render(fmt.Sprintf("%d–%d", o.Min, o.Max)))
+	}
+	if o.Help != "" {
+		parts = append(parts, m.styles.Label.Render(o.Help))
+	}
+	return strings.Join(parts, m.styles.Label.Render(" — "))
 }
 
 // cell is one option on a line: its item and the columns it covers.
@@ -329,6 +359,8 @@ func (m Model) renderItem(i int, it item) string {
 		val = it.input.View()
 	case it.opt.Kind == tool.Select:
 		val = "◀ " + m.text(it.opt) + " ▶"
+	case it.input != nil && it.input.Value() == "" && !it.invalid:
+		return label + m.styles.Label.Render("(none)") // something to see and click
 	default:
 		val = m.text(it.opt)
 	}
